@@ -70,12 +70,40 @@ describe("findProducts (Magalu)", () => {
     },
   };
 
-  test("preço em reais e preço-de a partir do maior valor de referência", () => {
+  test("preço em reais e preço-de pelo fullPrice (preço normal)", () => {
     const [p] = findProducts(payload);
     expect(p.price).toBe(1055.55);
-    expect(p.listPrice).toBe(1289);
+    expect(p.listPrice).toBe(1135);
     expect(p.source).toBe("magalu");
     expect(p.externalId).toBe("ddkg17c11f");
+  });
+
+  test("ignora o price antigo/inflado e não fabrica desconto de 60%", () => {
+    // Dados reais do Magalu: bestPrice 28,11, fullPrice 29,90, price 71,50.
+    // O site mostra 6% de desconto; usar o price antigo daria 61%.
+    const [p] = findProducts({
+      props: {
+        pageProps: {
+          dataResponse: {
+            searchProducts: {
+              data: {
+                products: [
+                  {
+                    id: "dg7d75763c",
+                    title: "Creatina Monohidratada Max Titanium 300g Zero Açucar",
+                    url: "/creatina-max-titanium/p/dg7d75763c/sa/sacr/",
+                    price: { bestPrice: "28.11", fullPrice: "29.90", price: "71.50", discount: "6.00" },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    });
+    expect(p.price).toBe(28.11);
+    expect(p.listPrice).toBe(29.9);
+    expect(Math.round(((p.listPrice! - p.price) / p.listPrice!) * 100)).toBe(6); // igual ao site
   });
 
   test("URL canônica no domínio do Magalu e imagem com dimensão resolvida", () => {
@@ -122,7 +150,7 @@ describe("findProducts (Magalu)", () => {
     };
     const [p] = findProducts(clube);
     expect(p.price).toBe(1055.55);
-    expect(p.listPrice).toBe(1289);
+    expect(p.listPrice).toBe(1135);
     expect(p.url).toBe("https://www.magazineluiza.com.br/ssd-kingston-nv3-1tb/p/ddkg17c11f/in/ssdi/");
   });
 });
