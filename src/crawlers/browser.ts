@@ -28,6 +28,12 @@ async function getBrowser(): Promise<Browser | null> {
   return launching;
 }
 
+// Fechar a página não pode mascarar o resultado do crawl: se o Chrome já caiu,
+// page.close() rejeita e a exceção subiria do finally.
+async function closePage(page: Page | null): Promise<void> {
+  if (page) await page.close().catch(() => {});
+}
+
 async function launchBrowser(): Promise<Browser | null> {
   if (!browserInstance) {
     try {
@@ -152,7 +158,7 @@ export async function crawlMercadoLivreBrowser(query: string, max: number): Prom
     log.warn(`ML browser "${query}" failed: ${(e as Error).message}`);
     return [];
   } finally {
-    if (page) await page.close();
+    await closePage(page);
   }
 }
 
@@ -251,7 +257,7 @@ export async function crawlAmazonBrowser(query: string, max: number): Promise<Sc
     log.warn(`Amazon browser "${query}" failed: ${(e as Error).message}`);
     return [];
   } finally {
-    if (page) await page.close();
+    await closePage(page);
   }
 }
 
@@ -314,7 +320,7 @@ export async function crawlShopeeBrowser(query: string, max: number): Promise<Sc
     log.warn(`Shopee "${query}" failed: ${(e as Error).message}`);
     return [];
   } finally {
-    if (page) await page.close();
+    await closePage(page);
   }
 }
 
@@ -386,7 +392,7 @@ export async function crawlKabumBrowser(query: string, max: number): Promise<Scr
     log.warn(`Kabum browser "${query}" failed: ${(e as Error).message}`);
     return [];
   } finally {
-    if (page) await page.close();
+    await closePage(page);
   }
 }
 
@@ -462,7 +468,7 @@ export async function crawlAliExpressBrowser(query: string, max: number): Promis
     log.warn(`AliExpress "${query}" failed: ${(e as Error).message}`);
     return [];
   } finally {
-    if (page) await page.close();
+    await closePage(page);
   }
 }
 
@@ -522,6 +528,6 @@ export async function crawlMagaluBrowser(query: string, max: number): Promise<Sc
     log.warn(`Magalu browser "${query}" failed: ${(e as Error).message}`);
     return [];
   } finally {
-    if (page) await page.close();
+    await closePage(page);
   }
 }
