@@ -44,6 +44,7 @@ crawl (ML/Amazon/Magalu) ──▶ price_history ──▶ detecção de oferta 
 - **Subiu antes de baixar**: se a mediana recente está acima da de >14 dias, o desconto é medido no preço antigo (flag `preco-maquiado`).
 - **Black Friday**: compara com o preço **antes de 1/nov** (`BF_BASELINE_CUTOFF`), ignorando a maquiagem de outubro/novembro.
 - **Mercado**: o mesmo produto (casado por título + números de modelo/capacidade) mais barato em outra loja **derruba** a oferta; ser o menor entre lojas dá bônus.
+- **Magalu**: a referência é o `fullPrice` (preço normal) ou o `listPrice` explícito, nunca o `price` antigo — era ele que transformava 6% de desconto real em 61%.
 - **Histórico mínimo de 24h** (`MIN_HISTORY_HOURS`). Antes disso só vale o preço "de" do site, com régua mais dura (≥20%, ≥30% na temporada) e **sem notificar** salvo confirmação de mercado (`LISTPRICE_NOTIFY=market`).
 - **Re-oferta**: o mesmo produto volta a alertar se **cair mais** `REDEAL_DROP_PCT`% (flag `caiu-mais`) — antes era bloqueado para sempre.
 - **Ranking do ciclo**: avalia tudo primeiro e gasta o teto de mensagens nas maiores pontuações (não nas primeiras coletadas).

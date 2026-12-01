@@ -228,7 +228,9 @@ export async function crawlMagalu(query: string, max: number): Promise<ScrapedPr
 }
 
 // Formato de preço do Magalu: strings em REAIS ("1289.00"), onde
-// bestPrice = preço à vista/Pix, fullPrice = preço normal e price = preço "de".
+// bestPrice = preço à vista/Pix, fullPrice = preço normal e price = "de" antigo.
+// O Magalu calcula o desconto exibido sobre o fullPrice; o `price` costuma ser
+// uma âncora inflada (ex.: fullPrice 29,90, price 71,50, desconto do site 6%).
 interface MagaluPrice {
   price?: unknown;
   fullPrice?: unknown;
@@ -247,8 +249,9 @@ function toProduct(o: Record<string, unknown>): Omit<ScrapedProduct, "query"> | 
   const price = parseMoney(priceObj.bestPrice ?? priceObj.fullPrice ?? priceObj.price);
   if (!Number.isFinite(price) || price <= 0) return null;
 
-  // Preço "de" = maior entre os preços de referência, se acima do praticado.
-  const refs = [priceObj.price, priceObj.fullPrice, priceObj.listPrice]
+  // Preço "de" = fullPrice (preço normal) ou listPrice explícito. O `price`
+  // antigo fica de fora: usá-lo transformava 6% de desconto real em 61%.
+  const refs = [priceObj.fullPrice, priceObj.listPrice]
     .map(parseMoney)
     .filter((n) => Number.isFinite(n) && n > price);
   const listPrice = refs.length > 0 ? Math.max(...refs) : undefined;
