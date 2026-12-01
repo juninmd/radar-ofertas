@@ -14,6 +14,7 @@ import {
 import { crawlCasasBahia, crawlPontofrio, crawlExtra } from "./extra.ts";
 import { crawlZoom, crawlBuscape } from "./mosaico.ts";
 import { crawlAmazonBestsellers, crawlMercadoLivreBestsellers } from "./bestsellers.ts";
+import { orderSources } from "./sources.ts";
 
 type Crawler = (q: string, max: number) => Promise<ScrapedProduct[]>;
 
@@ -136,8 +137,16 @@ const BESTSELLERS: Record<string, () => Promise<ScrapedProduct[]>> = {
 
 // Coleta 100% real: fontes em paralelo, consultas em série dentro da fonte.
 // `extraQueries` = termos sazonais (Black Friday) somados aos cadastrados.
+// Os termos de foco (suplementos/mercado) entram sempre, antes dos do banco,
+// para valerem também em instalações cujo search_queries já foi populado.
 export async function crawlAll(extraQueries: string[] = []): Promise<ScrapedProduct[]> {
-  const queries = [...new Set([...getSearchQueries(), ...extraQueries].map((q) => q.trim()).filter(Boolean))];
+  const queries = [
+    ...new Set(
+      [...config.priorityQueries, ...getSearchQueries(), ...extraQueries]
+        .map((q) => q.trim())
+        .filter(Boolean),
+    ),
+  ];
   const started = Date.now();
 
   const guard = (label: string, fn: () => Promise<ScrapedProduct[]>) => async () => {
@@ -159,7 +168,9 @@ export async function crawlAll(extraQueries: string[] = []): Promise<ScrapedProd
           return items;
         }),
       ),
-    ...config.sources.map((source) => guard(source, () => crawlSource(source, queries))),
+    ...orderSources(config.sources, config.prioritySources).map((source) =>
+      guard(source, () => crawlSource(source, queries)),
+    ),
   ];
   const perSource = await withConcurrency(tasks, config.crawlConcurrency);
 

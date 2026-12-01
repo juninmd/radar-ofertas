@@ -304,6 +304,9 @@
       .chip.on { background: var(--txt); color: var(--bg); border-color: var(--txt); }
       .chip.on .n { color: var(--bg); opacity: .6; }
       .chip.toggle.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+      .chip.tier { font-variant-numeric: tabular-nums; }
+      .chip.tier.bug { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+      .chip.tier.bug.on { background: var(--bad); color: #fff; border-color: var(--bad); }
       .chip .sdot { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
       .chip[disabled] { opacity: .35; cursor: default; }
       .range { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); flex: none; }
@@ -394,6 +397,8 @@
       .tag.good { background: var(--good-soft); color: var(--good); }
       .tag.bad { background: var(--bad-soft); color: var(--bad); }
       .tag.warn { background: var(--warn-soft); color: var(--warn); }
+      .tag.tier { background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums; }
+      .tag.tier.bug { background: var(--bad-soft); color: var(--bad); }
       .ai { position: relative; font-size: 12.5px; line-height: 1.45; padding: 9px 11px 9px 32px; border-radius: 11px; background: var(--signal-soft); color: var(--txt); }
       .ai svg { position: absolute; left: 10px; top: 10px; width: 14px; height: 14px; color: var(--signal); }
       .card .ai { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -603,7 +608,7 @@
               </div>
             </div>
             <canvas id="radar" aria-label="Radar de ofertas: cada ponto é uma oferta; o centro concentra os maiores descontos. Clique em um ponto para ver o detalhe." role="img"></canvas>
-            <div class="radar-legend"><span>● tamanho = score</span><span>◎ anéis = 15% · 30% · 50% · 70% off</span></div>
+            <div class="radar-legend"><span>● tamanho = score</span><span>◎ anéis = 15% · 30% · 50% · 60% · 80% · 90% off</span></div>
             <div class="radar-tip" id="radar-tip"></div>
           </div>
           <div class="radar-stores" id="radar-stores" aria-label="Lojas"></div>
@@ -642,6 +647,9 @@
           </div>
           <div class="frow">
             <div class="chips" id="chips-cats" aria-label="Categorias"></div>
+          </div>
+          <div class="frow">
+            <div class="chips" id="chips-tiers" aria-label="Faixas de desconto"></div>
           </div>
           <div class="frow">
             <div class="chips" id="chips-toggles">
@@ -741,6 +749,7 @@
       };
       const CATS = {
         suplementos: ["Whey & Suplementos", "dumbbell"],
+        mercado: ["Mercado & Casa", "shopping-basket"],
         roupas: ["Roupas & Tênis", "shirt"],
         eletrodomesticos: ["Eletrodomésticos", "refrigerator"],
         "tv-audio": ["TVs & Áudio", "tv"],
@@ -756,7 +765,7 @@
         "smart-home": ["Smart home", "lightbulb"],
         geral: ["Geral", "package"],
       };
-      const SUGGESTIONS = ["whey isolado", "creatina", "air fryer", "ssd nvme 1tb", "monitor 144hz", "smart tv 55", "ps5", "tênis corrida", "cadeira gamer", "robô aspirador"];
+      const SUGGESTIONS = ["whey isolado", "creatina", "multivitamínico", "arroz 5kg", "feijão", "café", "leite", "óleo de soja", "air fryer", "ssd nvme 1tb", "monitor 144hz", "smart tv 55", "ps5", "tênis corrida", "cadeira gamer", "robô aspirador"];
       const REFRESH_MS = 60000;
 
       /* ================= Estado ================= */
@@ -767,7 +776,7 @@
       const S = {
         deals: [], list: [], source: "all", category: "all", q: "",
         sort: store.get("radar:sort", "recent"), view: store.get("radar:view", "grid"),
-        minDisc: 0, onlyFav: false, onlyLow: false, onlyBug: false, onlyFalling: false,
+        minDisc: 0, minTier: 0, onlyFav: false, onlyLow: false, onlyBug: false, onlyFalling: false,
         favs: new Set(store.get("radar:favs", [])), votes: store.get("radar:votes", {}),
         knownIds: null, newIds: new Set(), lastSync: 0, online: true, loaded: false,
         openId: null, spotIdx: 0, spotList: [], kpiPrev: {},
@@ -795,6 +804,22 @@
         return Math.floor(s / 86400) + " d";
       };
       const disc = (d) => Math.max(0, d.discount_pct || 0);
+      // Faixas de desconto (mesma régua do backend): bug é estritamente > 90%.
+      const TIERS = [
+        { id: "15", min: 15, rank: 1, label: "15%+" },
+        { id: "30", min: 30, rank: 2, label: "30%+" },
+        { id: "50", min: 50, rank: 3, label: "50%+" },
+        { id: "60", min: 60, rank: 4, label: "60%+" },
+        { id: "80", min: 80, rank: 5, label: "80%+" },
+        { id: "90", min: 90, rank: 6, label: "90%+" },
+        { id: "bug", min: 90, rank: 7, label: "BUG 90%+" },
+      ];
+      const tierOf = (d) => {
+        const p = disc(d);
+        if (p > 90) return TIERS[6];
+        for (let i = 5; i >= 0; i--) if (p >= TIERS[i].min) return TIERS[i];
+        return null;
+      };
       const savings = (d) => Math.max(0, (d.avg_price || 0) - (d.price || 0));
       const isLow = (d) => d.min_price != null && d.price <= d.min_price + 0.1;
       const isFalling = (d) => d.trend && d.trend.direction === "falling";
@@ -915,7 +940,7 @@
           <div class="spot-body spot-fade">
             <div class="eyebrow"><i data-lucide="sparkles" style="width:14px;height:14px;color:var(--accent)"></i>Achado do momento · ${esc(storeName(d.source))}</div>
             <h3 class="spot-title">${esc(d.title)}</h3>
-            <div class="spot-price"><span class="now">${brl(d.price)}</span>${d.avg_price > d.price ? `<span class="was num" style="text-decoration:line-through;color:var(--faint)">${brl(d.avg_price)}</span>` : ""}${disc(d) ? `<span class="tag warn num">-${Math.round(disc(d))}%</span>` : ""}</div>
+            <div class="spot-price"><span class="now">${brl(d.price)}</span>${d.avg_price > d.price ? `<span class="was num" style="text-decoration:line-through;color:var(--faint)">${brl(d.avg_price)}</span>` : ""}${disc(d) ? `<span class="tag warn num">-${Math.round(disc(d))}%${tierOf(d) ? " · " + tierOf(d).label : ""}</span>` : ""}</div>
             ${d.ai_comment ? `<div class="ai"><i data-lucide="sparkles"></i>${esc(d.ai_comment)}</div>` : savings(d) ? `<span class="save">Você economiza ${brl(savings(d))} vs. a média</span>` : ""}
             <div class="spot-actions">
               <a class="btn primary" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener"><i data-lucide="shopping-bag"></i>Ver na loja</a>
@@ -934,7 +959,7 @@
         const t = $("#ticker");
         t.hidden = items.length < 3;
         if (t.hidden) return;
-        const html = items.map((d) => `<button class="tick" data-act="open" data-id="${d.id}">${d.priceBug ? `<span class="bugtag">BUG</span>` : `<span class="sdot" style="width:8px;height:8px;border-radius:2px;background:${storeColor(d.source)}"></span>`}<span class="t">${esc(d.title)}</span><span class="p">${brl(d.price)}</span><span class="d">▼ ${Math.round(disc(d))}%</span></button>`).join("");
+        const html = items.map((d) => `<button class="tick" data-act="open" data-id="${d.id}">${d.priceBug ? `<span class="bugtag">BUG</span>` : `<span class="sdot" style="width:8px;height:8px;border-radius:2px;background:${storeColor(d.source)}"></span>`}<span class="t">${esc(d.title)}</span><span class="p">${brl(d.price)}</span><span class="d">▼ ${Math.round(disc(d))}%${tierOf(d) ? " " + tierOf(d).label : ""}</span></button>`).join("");
         const tr = $("#ticker-track");
         tr.innerHTML = html + html.replaceAll('class="tick"', 'class="tick" tabindex="-1" aria-hidden="true"');
         tr.style.setProperty("--dur", items.length * 5 + "s");
@@ -963,6 +988,9 @@
         const catKeys = Object.keys(cc).sort((a, b) => cc[b] - cc[a]);
         $("#chips-cats").innerHTML = `<button class="chip ${S.category === "all" ? "on" : ""}" data-cat="all" aria-pressed="${S.category === "all"}"><i data-lucide="layers"></i>Todas <span class="n">${S.deals.length}</span></button>` +
           catKeys.map((k) => `<button class="chip ${S.category === k ? "on" : ""}" data-cat="${esc(k)}" aria-pressed="${S.category === k}"><i data-lucide="${catIcon(k)}"></i>${esc(catName(k))} <span class="n">${cc[k]}</span></button>`).join("");
+        const atLeast = (rank) => S.deals.filter((d) => (tierOf(d)?.rank || 0) >= rank).length;
+        $("#chips-tiers").innerHTML = `<button class="chip tier ${S.minTier === 0 ? "on" : ""}" data-tier="0" aria-pressed="${S.minTier === 0}"><i data-lucide="percent"></i>Todas as faixas <span class="n">${S.deals.length}</span></button>` +
+          TIERS.map((t) => `<button class="chip tier ${t.id} ${S.minTier === t.rank ? "on" : ""}" data-tier="${t.rank}" aria-pressed="${S.minTier === t.rank}" title="Ofertas com ${t.label} de desconto ou mais">${t.label} <span class="n">${atLeast(t.rank)}</span></button>`).join("");
         $("#n-fav").textContent = S.favs.size;
         $$("#chips-toggles [data-toggle]").forEach((b) => { b.classList.toggle("on", !!S[b.dataset.toggle]); b.setAttribute("aria-pressed", !!S[b.dataset.toggle]); });
         $$("#kpis [data-toggle]").forEach((b) => { b.style.borderColor = S[b.dataset.toggle] ? "var(--accent)" : ""; b.setAttribute("aria-pressed", !!S[b.dataset.toggle]); });
@@ -977,6 +1005,7 @@
           (S.source === "all" || d.source === S.source) &&
           (S.category === "all" || (d.category || "geral") === S.category) &&
           disc(d) >= S.minDisc &&
+          (S.minTier === 0 || (tierOf(d)?.rank || 0) >= S.minTier) &&
           (!S.onlyFav || S.favs.has(d.product_id ?? d.id)) &&
           (!S.onlyLow || isLow(d)) &&
           (!S.onlyBug || d.priceBug) &&
@@ -1000,6 +1029,7 @@
         if (S.category !== "all") f.push(["category", catName(S.category)]);
         if (S.q) f.push(["q", `“${S.q}”`]);
         if (S.minDisc) f.push(["minDisc", `≥ ${S.minDisc}% off`]);
+        if (S.minTier) f.push(["minTier", `${TIERS.find((t) => t.rank === S.minTier)?.label || "faixa"} off`]);
         if (S.onlyFav) f.push(["onlyFav", "Favoritos"]);
         if (S.onlyLow) f.push(["onlyLow", "Menor preço"]);
         if (S.onlyBug) f.push(["onlyBug", "Bug de preço"]);
@@ -1064,7 +1094,7 @@
             ${S.newIds.has(d.id) ? `<span class="newtag">NOVO</span>` : ""}
             <button class="fav ${fav ? "on" : ""}" data-act="fav" data-id="${d.id}" aria-pressed="${fav}" aria-label="${fav ? "Remover dos favoritos" : "Favoritar"}"><i data-lucide="heart"></i></button>
             ${d.priceBug ? `<span class="ribbon"><i data-lucide="flame"></i>BUG DE PREÇO</span>` : ""}
-            ${dd > 0 ? `<span class="sticker">-${Math.round(dd)}%<small>VS MÉDIA</small></span>` : ""}
+            ${dd > 0 ? `<span class="sticker">-${Math.round(dd)}%<small>${tierOf(d) ? tierOf(d).label + " OFF" : "VS MÉDIA"}</small></span>` : ""}
           </div>
           <div class="cbody">
             <div class="meta"><span class="cat"><i data-lucide="${catIcon(d.category)}"></i>${esc(catName(d.category))}</span><span title="${esc(new Date(d.created_at).toLocaleString("pt-BR"))}"><i data-lucide="clock" style="vertical-align:-2px"></i> ${ago(d.created_at)}</span></div>
@@ -1182,7 +1212,7 @@
               <div class="meta" style="justify-content:flex-start;gap:10px"><span class="cat"><i data-lucide="${catIcon(d.category)}"></i>${esc(catName(d.category))}</span><span>· visto ${ago(d.created_at)}</span></div>
               <h2 class="d-title" id="d-title">${esc(d.title)}</h2>
               <div class="prices"><span class="now" style="font-size:30px">${brl(d.price)}</span>${d.avg_price > d.price ? `<span class="was">${brl(d.avg_price)}</span>` : ""}</div>
-              <div class="tags">${d.priceBug ? `<span class="tag bad"><i data-lucide="flame"></i>bug de preço</span>` : ""}${signalTags(d)}${isLow(d) ? `<span class="tag good"><i data-lucide="award"></i>menor preço já visto</span>` : ""}${trendTag(d)}</div>
+              <div class="tags">${d.priceBug ? `<span class="tag bad"><i data-lucide="flame"></i>bug de preço</span>` : ""}${tierOf(d) ? `<span class="tag tier ${tierOf(d).id === "bug" ? "bug" : ""}"><i data-lucide="percent"></i>${tierOf(d).label}</span>` : ""}${signalTags(d)}${isLow(d) ? `<span class="tag good"><i data-lucide="award"></i>menor preço já visto</span>` : ""}${trendTag(d)}</div>
             </div>
           </div>
           <div class="stats">
@@ -1373,14 +1403,16 @@
       /* ================= Setters ================= */
       function setSource(k) { S.source = S.source === k && k !== "all" ? "all" : k; vt(() => { buildFilters(); renderStores(); render(); }); }
       function setCategory(k) { S.category = k; vt(() => { buildFilters(); render(); }); }
+      function setTier(r) { S.minTier = S.minTier === r ? 0 : r; vt(() => { buildFilters(); render(); }); }
       function setToggle(k, val) { S[k] = val ?? !S[k]; vt(() => { buildFilters(); render(); }); }
       function setSort(v) { S.sort = v; store.set("radar:sort", v); $("#sort").value = v; vt(render); }
       function setView(v) { S.view = v; store.set("radar:view", v); vt(() => { buildFilters(); render(); }); }
       function clearFilter(k) {
-        if (k === "all") { S.source = "all"; S.category = "all"; S.q = ""; S.minDisc = 0; S.onlyFav = S.onlyLow = S.onlyBug = S.onlyFalling = false; }
+        if (k === "all") { S.source = "all"; S.category = "all"; S.q = ""; S.minDisc = 0; S.minTier = 0; S.onlyFav = S.onlyLow = S.onlyBug = S.onlyFalling = false; }
         else if (k === "source" || k === "category") S[k] = "all";
         else if (k === "q") S.q = "";
         else if (k === "minDisc") S.minDisc = 0;
+        else if (k === "minTier") S.minTier = 0;
         else S[k] = false;
         $("#q").value = S.q; $("#min-disc").value = S.minDisc; $("#min-disc-v").textContent = S.minDisc + "%";
         vt(() => { buildFilters(); renderStores(); render(); });
@@ -1430,8 +1462,8 @@
         const cv = $("#radar"), stage = $("#radar-stage"), tip = $("#radar-tip");
         const ctx = cv.getContext("2d");
         let W = 0, H = 0, dpr = 1, blips = [], angle = -Math.PI / 2, hover = null, visible = true, speed = 1, col = {};
-        const RINGS = [15, 30, 50, 70];
-        const MAXD = 85;
+        const RINGS = [15, 30, 50, 60, 80, 90];
+        const MAXD = 95;
         function palette() {
           const cs = getComputedStyle(document.documentElement);
           col = { line: cs.getPropertyValue("--line-strong").trim(), signal: cs.getPropertyValue("--signal").trim(), faint: cs.getPropertyValue("--faint").trim(), bad: cs.getPropertyValue("--bad").trim(), txt: cs.getPropertyValue("--txt").trim() };
@@ -1527,12 +1559,13 @@
 
       /* ================= Eventos ================= */
       document.addEventListener("click", (e) => {
-        const t = e.target.closest("[data-act],[data-source],[data-cat],[data-toggle],[data-view],[data-clear],[data-spot],[data-delq],[data-addq],[data-pi]");
+        const t = e.target.closest("[data-act],[data-source],[data-cat],[data-tier],[data-toggle],[data-view],[data-clear],[data-spot],[data-delq],[data-addq],[data-pi]");
         if (!t) { if (e.target === $("#scrim")) hideLayer(); return; }
         const id = Number(t.dataset.id);
         if (t.dataset.pi != null) return runPalette(Number(t.dataset.pi));
         if (t.dataset.source) return setSource(t.dataset.source);
         if (t.dataset.cat) return setCategory(t.dataset.cat);
+        if (t.dataset.tier != null) return setTier(Number(t.dataset.tier));
         if (t.dataset.toggle) return setToggle(t.dataset.toggle);
         if (t.dataset.view) return setView(t.dataset.view);
         if (t.dataset.clear) return clearFilter(t.dataset.clear);
