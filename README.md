@@ -48,6 +48,22 @@ crawl (ML/Amazon/Magalu) ──▶ price_history ──▶ detecção de oferta 
 - **Re-oferta**: o mesmo produto volta a alertar se **cair mais** `REDEAL_DROP_PCT`% (flag `caiu-mais`) — antes era bloqueado para sempre.
 - **Ranking do ciclo**: avalia tudo primeiro e gasta o teto de mensagens nas maiores pontuações (não nas primeiras coletadas).
 
+## Faixas de desconto e foco
+
+Os descontos são agrupados em faixas fixas: **15%+, 30%+, 50%+, 60%+, 80%+,
+90%+ e bug (>90%)**. A faixa ordena o ranking do ciclo e do `GET /api/top`
+antes do score, e aparece no card, na gaveta, no ticker, no radar e na legenda
+do Telegram. A faixa "bug" é estritamente acima de 90% (`PRICE_BUG_DISCOUNT_PCT`).
+
+O foco editorial é **Magalu, suplementos e mercado**:
+
+- `PRIORITY_SOURCES=magalu` — a fonte roda primeiro na fila de coleta e ganha
+  desempate no ranking.
+- `PRIORITY_CATEGORIES=suplementos,mercado` — categorias de compra recorrente
+  desempatam o ranking (mesma faixa de desconto).
+- `CRAWL_PRIORITY_QUERIES` — termos de suplementos/mercado coletados sempre,
+  mesmo em instalações cujo `search_queries` já está populado.
+
 ## Mais vendidos
 
 - `BESTSELLER_SOURCES=mercadolivre,amazon`: lê `mercadolivre.com.br/mais-vendidos` (~180 produtos ranqueados, 1 GET) e `amazon.com.br/gp/bestsellers/*` (best-effort).
@@ -139,7 +155,7 @@ Todas estão comentadas em `.env.example`. Resumo por grupo:
 | Grupo | Variáveis |
 |---|---|
 | Execução | `RUN_MODE`, `PORT`, `DB_PATH`, `LOG_LEVEL`, `CRAWL_INTERVAL_MIN` |
-| Coleta | `CRAWL_SOURCES`, `CRAWL_QUERIES`, `MAX_PER_QUERY`, `CRAWL_CONCURRENCY`, `BESTSELLER_SOURCES` |
+| Coleta | `CRAWL_SOURCES`, `CRAWL_QUERIES`, `CRAWL_PRIORITY_QUERIES`, `PRIORITY_SOURCES`, `PRIORITY_CATEGORIES`, `MAX_PER_QUERY`, `CRAWL_CONCURRENCY`, `BESTSELLER_SOURCES` |
 | Detecção | `MIN_HISTORY_POINTS`, `MIN_HISTORY_HOURS`, `Z_THRESHOLD`, `MIN_DISCOUNT_PCT`, `NOTIFY_SCORE`, `PRICE_BUG_DISCOUNT_PCT`, `LISTPRICE_MIN_DISCOUNT_PCT`, `LISTPRICE_NOTIFY`, `REDEAL_DROP_PCT`, `MARKET_TOLERANCE_PCT`, `POPULARITY_WEIGHT`, `AI_SKIP_PASS` |
 | Envio | `MAX_NOTIFICATIONS_PER_CYCLE`, `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_POLL_CALLBACKS`, `TELEGRAM_MIN_INTERVAL_MS` |
 | Black Friday | `SEASON_MODE` (`auto`/`off`/`force`), `BF_BASELINE_CUTOFF`, `BF_CRAWL_INTERVAL_MIN`, `BF_PEAK_CRAWL_INTERVAL_MIN`, `BF_MAX_NOTIFICATIONS_PER_CYCLE`, `BF_QUERIES` |

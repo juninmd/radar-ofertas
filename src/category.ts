@@ -1,6 +1,9 @@
 // Classificação leve por palavra-chave (sem custo de IA). Usada p/ recomendação.
 const RULES: [string, string[]][] = [
-  ["suplementos", ["whey", "creatina", "bcaa", "protein", "albumina", "glutamina", "pré-treino", "pre treino", "hipercalorico", "barra de proteina"]],
+  ["suplementos", ["whey", "creatina", "bcaa", "protein", "albumina", "glutamina", "pré-treino", "pre-treino", "pre treino", "hipercalorico", "hipercalórico", "barra de proteina", "multivitaminico", "multivitamínico", "ômega 3", "omega 3", "colageno", "colágeno", "cafeina", "cafeína", "maltodextrina", "vitamina d", "magnésio", "magnesio"]],
+  // Mercado: itens de compra recorrente (supermercado/farmácia). Fica antes de
+  // eletroportáteis para "café" não cair em "cafeteira" (que exige o termo).
+  ["mercado", ["arroz", "feijao", "feijão", "café", "cafe ", "leite ", "acucar", "açúcar", "óleo de soja", "oleo de soja", "óleo de girassol", "oleo de girassol", "óleo de canola", "azeite", "macarrao", "macarrão", "farinha", "molho", "atum", "sardinha", "papel higienico", "papel higiênico", "sabao", "sabão", "detergente", "amaciante", "desinfetante", "shampoo", "condicionador", "creme dental", "desodorante", "fralda", "absorvente", "cotonete", "esponja", "saco de lixo"]],
   ["eletrodomesticos", ["geladeira", "refrigerador", "lavadora", "lava e seca", "fogao", "fogão", "cooktop", "micro-ondas", "microondas", "freezer"]],
   ["roupas", ["camisa", "camiseta", "calca", "calça", "bermuda", "shorts", "tenis", "tênis", "jaqueta", "moletom", "polo", "meia", "cueca"]],
   ["jogos", ["playstation", "ps5", "ps4", "xbox", "nintendo switch", "console", "joy-con", "dualsense", "game ", "jogos"]],
@@ -58,7 +61,8 @@ const USEFUL_KEYWORDS = new Set([
   "furadeira", "parafusadeira", "ferramentas", "mop", "purificador", "filtro", "ventilador",
   "monitor", "teclado", "mouse", "headset", "cadeira", "ssd", "nvme", "notebook",
   "alexa", "echo", "smartphone", "celular", "power bank", "carregador",
-  "whey", "creatina", "geladeira", "lavadora", "fogao", "cooktop", "smart tv", "ps5", "xbox", "nintendo switch", "tenis"
+  "whey", "creatina", "geladeira", "lavadora", "fogao", "cooktop", "smart tv", "ps5", "xbox", "nintendo switch", "tenis",
+  "arroz", "feijao", "feijão", "café", "leite", "acucar", "açúcar", "óleo", "oleo"
 ]);
 
 const LOW_UTILITY_KEYWORDS = [
@@ -76,6 +80,7 @@ export function utilityScore(title: string, category: string): { score: number; 
 
   const highCat = [
     "suplementos",
+    "mercado",
     "eletrodomesticos",
     "roupas",
     "jogos",

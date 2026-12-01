@@ -6,6 +6,7 @@ import { saveClusterDeal, setClusterAiComment } from "./clusterDb.ts";
 import { classify, keywords } from "./category.ts";
 import { popularity } from "./popularity.ts";
 import { seasonInfo, type SeasonInfo } from "./season.ts";
+import { compareRanked, discountTier, tierRank } from "./tiers.ts";
 import { log } from "./log.ts";
 import { config } from "./config.ts";
 import type { MarketRef, ScrapedProduct } from "./types.ts";
@@ -22,6 +23,16 @@ export interface Candidate {
   title: string;
   score: number;
   discountPct: number;
+  tierRank: number;
+  priority: boolean;
+}
+
+/** Lojas/categorias de foco (Magalu, suplementos, mercado) desempatam o ranking. */
+export function isPriorityDeal(source: string, category: string): boolean {
+  return (
+    config.prioritySources.includes(source.toLowerCase()) ||
+    config.priorityCategories.includes(category.toLowerCase())
+  );
 }
 
 // Preço "de" sozinho é a régua mais fraca (inflado no BR, ainda mais em novembro).
@@ -132,7 +143,17 @@ export class DealService {
       !this.dealRepo.wasNotifiedRecently(productId, 12);
     return {
       dealId,
-      candidate: eligible ? { dealId, productId, title: p.title, score: ev.score, discountPct: ev.discountPct } : null,
+      candidate: eligible
+        ? {
+            dealId,
+            productId,
+            title: p.title,
+            score: ev.score,
+            discountPct: ev.discountPct,
+            tierRank: tierRank(ev.discountPct),
+            priority: isPriorityDeal(p.source, category),
+          }
+        : null,
     };
   }
 
@@ -195,10 +216,14 @@ export class DealService {
   private enrich(deals: ReturnType<DealRepository["getRecent"]>) {
     return deals.map((d) => {
       const series = this.priceRepo.getSeries(d.product_id, 24);
+      const tier = discountTier(d.discount_pct);
       return {
         ...d,
         // erro de preço só é crível contra histórico próprio, não contra preço "de"
         priceBug: isPriceBug(d.discount_pct) && !(d.flags ?? "").includes("so-preco-de"),
+        tier,
+        tierRank: tier?.rank ?? 0,
+        priority: isPriorityDeal(d.source, d.category),
         flags: d.flags ? d.flags.split(",") : [],
         series: series.map((p) => p.price),
         seriesDates: series.map((p) => ({ price: p.price, date: p.captured_at })),
@@ -211,8 +236,17 @@ export class DealService {
     return this.enrich(this.dealRepo.getRecent(limit));
   }
 
-  /** Ranking: melhores ofertas (1 por produto) das últimas N horas. */
+  /** Ranking: melhores ofertas (1 por produto) das últimas N horas, por faixa. */
   getTopDeals(hours = 24, limit = 20) {
-    return this.enrich(this.dealRepo.getTop(hours, limit));
+    // Busca um pool maior porque a faixa de desconto ordena antes do score.
+    const pool = this.enrich(this.dealRepo.getTop(hours, Math.min(Math.max(limit * 4, limit), 400)));
+    return pool
+      .map((d) => ({
+        d,
+        key: { tierRank: d.tierRank, priority: d.priority, score: d.score, discountPct: d.discount_pct },
+      }))
+      .sort((a, b) => compareRanked(a.key, b.key))
+      .slice(0, limit)
+      .map(({ d }) => d);
   }
 }

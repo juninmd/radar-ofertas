@@ -3,6 +3,7 @@ import { crawlAll } from "./crawlers/index.ts";
 import { DealService, type Candidate } from "./services.ts";
 import { buildMarket } from "./market.ts";
 import { seasonTuning } from "./season.ts";
+import { compareRanked } from "./tiers.ts";
 import type { ScrapedProduct } from "./types.ts";
 
 export interface CycleResult {
@@ -58,9 +59,10 @@ async function cycle(crawl: Crawl): Promise<CycleResult> {
     }
   }
 
-  // Fase 2: o orçamento de mensagens vai para as MELHORES ofertas do ciclo
-  // (score = desconto real × popularidade × afinidade), não para as primeiras.
-  candidates.sort((a, b) => b.score - a.score || b.discountPct - a.discountPct);
+  // Fase 2: o orçamento de mensagens vai para as MELHORES ofertas do ciclo.
+  // Faixa de desconto primeiro (90%+ antes de 50%+), depois foco (Magalu,
+  // suplementos, mercado) e só então o score combinado.
+  candidates.sort(compareRanked);
   const cap = tuning.maxNotificationsPerCycle;
   let attempts = 0;
   let notified = 0;

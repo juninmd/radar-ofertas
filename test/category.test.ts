@@ -4,6 +4,15 @@ describe("classify", () => {
   test("identifica suplementos", () => {
     expect(classify("Whey Protein Concentrado 900g")).toBe("suplementos");
     expect(classify("Creatina Monohidratada 300g")).toBe("suplementos");
+    expect(classify("Multivitamínico A-Z 60 Cápsulas")).toBe("suplementos");
+    expect(classify("Ômega 3 1000mg 120 Cápsulas")).toBe("suplementos");
+  });
+  test("identifica mercado sem confundir com eletroportáteis", () => {
+    expect(classify("Arroz Branco Tipo 1 5kg")).toBe("mercado");
+    expect(classify("Feijão Carioca 1kg")).toBe("mercado");
+    expect(classify("Café Torrado e Moído 500g")).toBe("mercado");
+    expect(classify("Leite Integral UHT 1L")).toBe("mercado");
+    expect(classify("Cafeteira Elétrica Mondial 15 xícaras")).toBe("eletroportateis");
   });
   test("identifica eletrodomesticos e tvs", () => {
     expect(classify("Geladeira Frost Free Brastemp 375L")).toBe("eletrodomesticos");
@@ -50,6 +59,7 @@ describe("utilityScore", () => {
     const res = utilityScore("Fritadeira Eletrica Air Fryer 4L", "eletroportateis");
     expect(res.score).toBeGreaterThan(1);
     expect(res.reason).toContain("alta-utilidade");
+    expect(utilityScore("Arroz Branco Tipo 1 5kg", "mercado").score).toBeGreaterThan(1);
   });
 });
 

@@ -3,6 +3,7 @@ import { log } from "./log.ts";
 import { priceSeries } from "./db.ts";
 import type { DealView } from "./db.ts";
 import { isPriceBug } from "./deal.ts";
+import { discountTier } from "./tiers.ts";
 import { seasonInfo } from "./season.ts";
 
 const fmt = (n: number) =>
@@ -49,6 +50,9 @@ export function buildCaption(d: DealView): string {
   const season = seasonInfo();
 
   const ref = flags.has("so-preco-de") ? 'vs preço "de"' : "vs preço normal";
+  // Preço "de" é inflado: não estampa faixa de desconto que o histórico não confirma.
+  const tier = flags.has("so-preco-de") ? null : discountTier(d.discount_pct);
+  const tierTag = tier ? ` · ${tier.emoji} <b>${tier.label}</b>` : "";
   const header = priceBug
     ? [
         `⚠️🐞 <b>POSSÍVEL ERRO DE PREÇO</b> 🐞⚠️`,
@@ -62,7 +66,7 @@ export function buildCaption(d: DealView): string {
     `<b>${escapeHtml(d.title)}</b>`,
     ``,
     `💰 <b>${fmt(d.price)}</b>  <s>${fmt(d.avg_price)}</s>`,
-    `📉 <b>-${d.discount_pct.toFixed(0)}%</b> · economia de ${fmt(economia)} ${ref}`,
+    `📉 <b>-${d.discount_pct.toFixed(0)}%</b>${tierTag} · economia de ${fmt(economia)} ${ref}`,
   ];
   if (isLowest || flags.has("menor-preco-historico")) lines.push(`🏆 <b>MENOR PREÇO HISTÓRICO!</b>`);
   if (flags.has("caiu-mais")) lines.push(`🔻 <b>Caiu mais</b> desde o último alerta`);

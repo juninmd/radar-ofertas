@@ -24,10 +24,28 @@ export const config = {
   // termos pesquisados nos e-commerces
   queries: env(
     "CRAWL_QUERIES",
-    "whey protein,creatina,smart tv 4k,geladeira frost free,lavadora de roupas,ps5 console,jogos ps5,nintendo switch,tenis corrida,camisa polo,air fryer,parafusadeira,ssd nvme,monitor gamer,aspirador robo",
+    "whey protein,creatina,multivitaminico,pre-treino,arroz,feijao,cafe,leite,acucar,oleo de soja,smart tv 4k,geladeira frost free,lavadora de roupas,ps5 console,jogos ps5,nintendo switch,tenis corrida,camisa polo,air fryer,parafusadeira,ssd nvme,monitor gamer,aspirador robo",
   )
     .split(",")
     .map((s) => s.trim())
+    .filter(Boolean),
+  // Termos de foco sempre coletados (mesmo com search_queries já populado no
+  // banco): suplementos e mercado primeiro, que é onde a base tem mais oferta.
+  priorityQueries: env(
+    "CRAWL_PRIORITY_QUERIES",
+    "whey protein,creatina,multivitaminico,arroz,feijao,cafe,leite,acucar,oleo de soja",
+  )
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  // Categorias e lojas que ganham prioridade no ranking (desempate por faixa).
+  priorityCategories: env("PRIORITY_CATEGORIES", "suplementos,mercado")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+  prioritySources: env("PRIORITY_SOURCES", "magalu")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
     .filter(Boolean),
   maxPerQuery: num("MAX_PER_QUERY", 8),
   // teto por chamada de crawler: fonte lenta/travada (browser pendurado) não
@@ -102,8 +120,9 @@ export const config = {
       .filter(Boolean),
   },
 
-  // bug de precificação: desconto absurdo (ex: PS5 por R$100) = erro de preço
-  priceBugDiscountPct: num("PRICE_BUG_DISCOUNT_PCT", 70),
+  // bug de precificação: desconto absurdo (ex: PS5 por R$100) = erro de preço.
+  // Acima de 90% (a faixa "bug" da régua de tiers).
+  priceBugDiscountPct: num("PRICE_BUG_DISCOUNT_PCT", 90),
 
   telegram: {
     enabled: bool("TELEGRAM_ENABLED", true),

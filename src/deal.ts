@@ -5,8 +5,9 @@ import { utilityScore } from "./category.ts";
 
 // Detecta bug de precificação: desconto absurdo frente à média histórica
 // (ex.: PS5 anunciado por R$100). Sinaliza para tratamento visual distinto.
+// Estritamente acima do limite: 90% ainda é a faixa "90%+", 90,1% é bug.
 export function isPriceBug(discountPct: number): boolean {
-  return discountPct >= config.priceBugDiscountPct;
+  return discountPct > config.priceBugDiscountPct;
 }
 
 const NEUTRAL_POP = { multiplier: 1, reason: "pop:sem-dados", isBestSeller: false };
