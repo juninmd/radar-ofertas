@@ -1,7 +1,9 @@
 import { PriceRepository, ProductRepository, DealRepository, FeedbackRepository } from "./repositories.ts";
 import { evaluate, isPriceBug } from "./deal.ts";
 import { analyzeDeal, verdictOf } from "./ai.ts";
-import { notifyDeal } from "./telegram.ts";
+import { notifyDeal, telegramActive } from "./telegram.ts";
+import { affiliateUrl } from "./affiliate/index.ts";
+import { publishExtra } from "./publishers/index.ts";
 import { saveClusterDeal, setClusterAiComment } from "./clusterDb.ts";
 import { classify, keywords } from "./category.ts";
 import { popularity } from "./popularity.ts";
@@ -188,7 +190,12 @@ export class DealService {
       log.info(`IA vetou o alerta (PASSE): ${view.title}`);
       return { notified: false, attempted: true };
     }
-    const notified = await notifyDeal(view);
+    // Link de afiliado só na mensagem: o banco guarda a URL da loja.
+    const link = await affiliateUrl(view.source, view.url);
+    const sentTelegram = await notifyDeal({ ...view, url: link });
+    // Telegram falhou => a oferta será tentada de novo; publicar fora agora duplicaria o post.
+    const sentExtra = sentTelegram || !telegramActive() ? await publishExtra(view, link) : 0;
+    const notified = sentTelegram || sentExtra > 0;
     if (notified) this.dealRepo.markNotified(c.dealId);
     return { notified, attempted: true };
   }

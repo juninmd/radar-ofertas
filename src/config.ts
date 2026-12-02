@@ -133,6 +133,37 @@ export const config = {
     pollCallbacks: bool("TELEGRAM_POLL_CALLBACKS", false),
   },
 
+  // Links de afiliado: cada rede só é usada com a credencial preenchida;
+  // sem ela, a oferta sai com o link normal da loja.
+  affiliate: {
+    amazonTag: env("AMAZON_AFFILIATE_TAG"),
+    magaluStore: env("MAGALU_AFFILIATE_STORE"), // ex.: magazinesualoja
+    awinPublisherId: env("AWIN_PUBLISHER_ID"),
+    awinMerchants: env("AWIN_MERCHANTS"), // ex.: casasbahia:17629,kabum:17729
+    shopeeAppId: env("SHOPEE_AFFILIATE_APP_ID"),
+    shopeeSecret: env("SHOPEE_AFFILIATE_SECRET"),
+    aliexpressAppKey: env("ALIEXPRESS_APP_KEY"),
+    aliexpressSecret: env("ALIEXPRESS_APP_SECRET"),
+    aliexpressTrackingId: env("ALIEXPRESS_TRACKING_ID"),
+    timeoutMs: num("AFFILIATE_TIMEOUT_MS", 8000),
+  },
+
+  // Canais extras além do Telegram (portados do amazon-site-stripe). Todos desligados por padrão.
+  publish: {
+    discordWebhookUrl: env("DISCORD_WEBHOOK_URL"),
+    threadsAccessToken: env("THREADS_ACCESS_TOKEN"),
+    x: {
+      apiKey: env("TWITTER_API_KEY"),
+      apiSecret: env("TWITTER_API_SECRET"),
+      accessToken: env("TWITTER_ACCESS_TOKEN"),
+      accessSecret: env("TWITTER_ACCESS_SECRET"),
+    },
+    channels: env("PUBLISH_CHANNELS")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  },
+
   // Banco do cluster (Postgres) onde as ofertas REAIS são persistidas.
   // Vazio => persistência no cluster desligada (só SQLite local).
   cluster: {
