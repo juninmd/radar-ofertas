@@ -150,6 +150,16 @@ async function sendTelegram(
   }
 }
 
+/** Telegram ligado e com credenciais (o envio real pode acontecer). */
+export function telegramActive(): boolean {
+  return (
+    config.telegram.enabled &&
+    process.env.TELEGRAM_ENABLED !== "false" &&
+    !!config.telegram.botToken &&
+    !!config.telegram.chatId
+  );
+}
+
 export async function notifyDeal(d: DealView): Promise<boolean> {
   const caption = buildCaption(d);
   if (!config.telegram.enabled || process.env.TELEGRAM_ENABLED === "false") {

@@ -24,6 +24,8 @@ bun test           # all tests in test/
 - `src/server.ts` - `Bun.serve` HTTP API (admin routes use `adminAuth.ts`)
 - `src/pipeline.ts`, `src/deal.ts`, `src/market.ts`, `src/season.ts` - crawl cycle and deal detection
 - `src/crawlers/` - one module per source (7 files)
+- `src/affiliate/` - one affiliate linker per network; `index.ts` picks by source and falls back to the store URL
+- `src/publishers/` - extra channels (Discord, Threads, X) enabled by `PUBLISH_CHANNELS`
 - `src/db.ts`, `src/clusterDb.ts`, `src/repositories.ts`, `src/schema.ts` - SQLite and Postgres access
 - `src/ai.ts` - LiteLLM verdicts; `src/telegram.ts` - notifications and callbacks; `src/recommend.ts` - feedback-based ranking
 - `src/config.ts` - all runtime settings, read from env vars

@@ -76,6 +76,22 @@ O foco editorial é **Magalu, suplementos e mercado**:
 Na temporada: coleta a cada `BF_CRAWL_INTERVAL_MIN` / `BF_PEAK_CRAWL_INTERVAL_MIN`, teto `BF_MAX_NOTIFICATIONS_PER_CYCLE`, termos extras `BF_QUERIES`, selo 🖤 no Telegram e envio espaçado (`TELEGRAM_MIN_INTERVAL_MS`, ~20 msg/min).
 Ciclos nunca se sobrepõem (POST `/api/crawl` durante um ciclo → 409). `SEASON_MODE=force` testa o modo BF a qualquer momento.
 
+## Links de afiliado e canais
+
+Antes de publicar, cada oferta passa por `src/affiliate/`, que troca a URL da loja pelo link de afiliado. O banco e o dashboard continuam com a URL da loja. Rede sem credencial, erro ou timeout (`AFFILIATE_TIMEOUT_MS`) => a mensagem sai com o link normal.
+
+| Fonte | Rede | Variáveis |
+|---|---|---|
+| amazon | Amazon Associados (`/dp/ASIN?tag=`) | `AMAZON_AFFILIATE_TAG` |
+| magalu | Parceiro Magalu (sua loja no magazinevoce) | `MAGALU_AFFILIATE_STORE` |
+| casasbahia, extra, pontofrio, kabum | Awin (deeplink `cread.php`) | `AWIN_PUBLISHER_ID`, `AWIN_MERCHANTS` |
+| shopee | Shopee Affiliate Open API (`generateShortLink`) | `SHOPEE_AFFILIATE_APP_ID`, `SHOPEE_AFFILIATE_SECRET` |
+| aliexpress | AliExpress Open Platform (`aliexpress.affiliate.link.generate`) | `ALIEXPRESS_APP_KEY`, `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_TRACKING_ID` |
+
+Mercado Livre não tem API pública de links e fica com o link normal.
+
+Além do Telegram, `PUBLISH_CHANNELS=discord,threads,x` liga os canais portados do amazon-site-stripe (`src/publishers/`). Canal sem credencial é ignorado com aviso no log; um canal com falha não bloqueia os outros.
+
 ## Rodar local
 
 ```bash
