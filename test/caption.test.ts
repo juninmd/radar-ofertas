@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 process.env.DB_PATH ??= join(mkdtempSync(join(tmpdir(), "radar-caption-")), "test.sqlite");
-const { buildCaption } = await import("../src/telegram.ts");
+const { buildCaption, canSendAsPhoto } = await import("../src/telegram.ts");
 
 describe("buildCaption", () => {
   test("link com & vai escapado para o parse_mode HTML do Telegram", () => {
@@ -42,5 +42,19 @@ describe("buildCaption", () => {
     } as any);
     expect(caption).not.toContain("60%+");
     expect(caption).toContain("Sem histórico ainda");
+  });
+});
+
+describe("canSendAsPhoto", () => {
+  test("legenda acima de 1024 chars vai como texto: sem corte no HTML nem na URL", () => {
+    const longCaption = Array.from({ length: 60 }, (_, i) => `<b>Linha ${i}</b> 🔥 texto`).join("\n");
+    expect(longCaption.length).toBeGreaterThan(1024);
+    expect(canSendAsPhoto("https://img.example/a.jpg", longCaption)).toBe(false);
+  });
+
+  test("legenda que cabe e imagem https usa sendPhoto; sem imagem não", () => {
+    expect(canSendAsPhoto("https://img.example/a.jpg", "<b>curta</b>")).toBe(true);
+    expect(canSendAsPhoto(null, "<b>curta</b>")).toBe(false);
+    expect(canSendAsPhoto("ftp://x/a.jpg", "<b>curta</b>")).toBe(false);
   });
 });
