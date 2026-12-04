@@ -160,6 +160,13 @@ export function telegramActive(): boolean {
   );
 }
 
+// Legenda de foto tem teto de 1024 chars. Cortar o HTML no meio quebra o parse
+// do Telegram (400) e some com o link: nesse caso a oferta vai como texto inteiro.
+export const PHOTO_CAPTION_MAX = 1024;
+export function canSendAsPhoto(image: string | null | undefined, caption: string): boolean {
+  return !!image && /^https?:\/\//.test(image) && caption.length <= PHOTO_CAPTION_MAX;
+}
+
 export async function notifyDeal(d: DealView): Promise<boolean> {
   const caption = buildCaption(d);
   if (!config.telegram.enabled || process.env.TELEGRAM_ENABLED === "false") {
@@ -172,10 +179,10 @@ export async function notifyDeal(d: DealView): Promise<boolean> {
   }
   const base = `https://api.telegram.org/bot${config.telegram.botToken}`;
   // com imagem: sendPhoto (caption tem limite de 1024 chars); sem: sendMessage
-  const hasImg = !!d.image && /^https?:\/\//.test(d.image);
+  const hasImg = canSendAsPhoto(d.image, caption);
   const endpoint = hasImg ? "sendPhoto" : "sendMessage";
   const payload: Record<string, unknown> = hasImg
-    ? { chat_id: config.telegram.chatId, photo: d.image, caption: caption.slice(0, 1024), parse_mode: "HTML" }
+    ? { chat_id: config.telegram.chatId, photo: d.image, caption, parse_mode: "HTML" }
     : { chat_id: config.telegram.chatId, text: caption, parse_mode: "HTML", disable_web_page_preview: false };
   payload.reply_markup = keyboard(d.id);
 
