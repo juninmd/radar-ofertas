@@ -35,6 +35,7 @@ export class BaseRepository {
   }
 }
 
+const DAY = 86_400_000;
 const sqliteDate = (s: string) => new Date(`${s.replace(" ", "T")}Z`).getTime();
 
 function median(xs: number[]): number {
@@ -102,14 +103,16 @@ export class PriceRepository extends BaseRepository {
   getStats(productId: number, opts: StatsOptions = {}): PriceStats {
     const days = opts.days ?? config.priceHistoryDays;
     const now = opts.now ?? Date.now();
-    const all = this.db
-      .query("SELECT price, captured_at FROM price_history WHERE product_id = $pid ORDER BY captured_at, id")
-      .all({ $pid: productId }) as PricePoint[];
-    const points = all.map((r) => ({ price: r.price, t: sqliteDate(r.captured_at) }));
-
-    let win = points.filter((p) => p.t >= now - days * 86_400_000);
+    const windowStart = now - days * DAY;
+    const preStart = opts.preEventCutoff ? opts.preEventCutoff.getTime() - (opts.preEventDays ?? 60) * DAY : Infinity;
+    // lê só o que janela e pré-evento usam; o histórico inteiro fica para o fallback
+    let points = this.pointsSince(productId, Math.min(windowStart, preStart));
+    let win = points.filter((p) => p.t >= windowStart);
     // janela recente curta demais: usa o histórico total
-    if (win.length < config.minHistoryPoints) win = points;
+    if (win.length < config.minHistoryPoints) {
+      points = this.pointsSince(productId, null);
+      win = points;
+    }
     if (win.length === 0) return { count: 0, avg: 0, std: 0, min: 0, max: 0 };
 
     const prices = win.map((p) => p.price);
@@ -122,7 +125,7 @@ export class PriceRepository extends BaseRepository {
       count: prices.length,
       avg,
       std: Math.sqrt(variance),
-      min: Math.min(...points.map((p) => p.price)), // menor de todos os tempos
+      min: this.allTimeMin(productId), // menor de todos os tempos
       max: Math.max(...prices),
       min30d: min,
       median: median(prices),
@@ -140,6 +143,29 @@ export class PriceRepository extends BaseRepository {
       }
     }
     return stats;
+  }
+
+  // leituras desde `since` (ms); null = histórico inteiro. Ordem estável por captura.
+  private pointsSince(productId: number, since: number | null): { price: number; t: number }[] {
+    const rows = (
+      since === null
+        ? this.db
+            .query("SELECT price, captured_at FROM price_history WHERE product_id = $pid ORDER BY captured_at, id")
+            .all({ $pid: productId })
+        : this.db
+            .query(
+              "SELECT price, captured_at FROM price_history WHERE product_id = $pid AND captured_at >= datetime($since / 1000, 'unixepoch') ORDER BY captured_at, id",
+            )
+            .all({ $pid: productId, $since: since })
+    ) as PricePoint[];
+    return rows.map((r) => ({ price: r.price, t: sqliteDate(r.captured_at) }));
+  }
+
+  private allTimeMin(productId: number): number {
+    const row = this.db
+      .query("SELECT MIN(price) AS m FROM price_history WHERE product_id = $pid")
+      .get({ $pid: productId }) as { m: number | null };
+    return row.m ?? 0;
   }
 
   getSeries(productId: number, limit = 20): PricePoint[] {
