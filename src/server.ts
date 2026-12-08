@@ -8,6 +8,7 @@ import { DealService } from "./services.ts";
 import { globalCache } from "./cache.ts";
 import { getSearchQueries, addSearchQuery, removeSearchQuery } from "./db.ts";
 import { parseLimit } from "./query.ts";
+import { createMcpHandler, loopbackApi, parseAllowedLogins } from "./mcp.ts";
 
 const dealService = new DealService();
 
@@ -32,6 +33,11 @@ export function startServer() {
   if (!process.env.ADMIN_TOKEN?.trim()) {
     log.warn("ADMIN_TOKEN não configurado: /api/crawl e /api/queries respondem 403");
   }
+  // MCP somente leitura para o megabrain (auth GitHub). Sem a variável, /mcp não existe.
+  const mcpHandler = createMcpHandler({
+    allowedLogins: parseAllowedLogins(process.env.MCP_ALLOWED_GITHUB_LOGINS),
+    api: loopbackApi(config.port),
+  });
   const server = Bun.serve({
     port: config.port,
     idleTimeout: 60,
@@ -80,6 +86,9 @@ export function startServer() {
         }
         else if (adminWrite && !isAdminRequest(req)) {
           response = json({ error: "Token de admin inválido" }, 401);
+        }
+        else if (pathname === "/mcp" && mcpHandler) {
+          response = await mcpHandler(req);
         }
         else if (pathname === "/health") {
           response = json({ ok: true, ts: Date.now() });

@@ -151,6 +151,7 @@ Dashboard (`public/index.html`, sem build):
 | GET | `/api/system/metrics` | uptime, memória e estatísticas do cache |
 | POST | `/api/feedback` | `{ "dealId": 1, "vote": 1 \| -1 }` |
 | POST | `/api/crawl` | dispara um ciclo manualmente (409 se já houver um rodando); exige `ADMIN_TOKEN` (sem ele configurado, responde 403) |
+| POST | `/mcp` | MCP (Streamable HTTP, stateless) para o megabrain: tools somente leitura (`list_deals`, `top_deals`, `season_status`, `list_search_queries`, `system_metrics`). Exige `Authorization: Bearer <token GitHub>` de um login em `MCP_ALLOWED_GITHUB_LOGINS` (vírgula); sem a variável a rota não existe |
 
 ## Testes
 
