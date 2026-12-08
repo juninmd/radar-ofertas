@@ -27,6 +27,7 @@ bun test           # all tests in test/
 - `src/affiliate/` - one affiliate linker per network; `index.ts` picks by source and falls back to the store URL
 - `src/publishers/` - extra channels (Discord, Threads, X) enabled by `PUBLISH_CHANNELS`
 - `src/db.ts`, `src/clusterDb.ts`, `src/repositories.ts`, `src/schema.ts` - SQLite and Postgres access
+- `src/mcp.ts` - read-only MCP endpoint (`/mcp`) for megabrain, GitHub-token auth (`MCP_ALLOWED_GITHUB_LOGINS`)
 - `src/ai.ts` - LiteLLM verdicts; `src/telegram.ts` - notifications and callbacks; `src/recommend.ts` - feedback-based ranking
 - `src/config.ts` - all runtime settings, read from env vars
 - `test/` - Bun test suites, one per feature; `bunfig.toml` - test config
@@ -34,7 +35,7 @@ bun test           # all tests in test/
 ## Conventions
 
 - Tests use `bun test`. Keep new behavior covered in `test/`.
-- Most settings are read in `src/config.ts`, but `adminAuth.ts`, `ai.ts`, `clusterDb.ts` and `server.ts` also read `process.env`. Check both places before adding a setting.
+- Most settings are read in `src/config.ts`, but `adminAuth.ts`, `ai.ts`, `clusterDb.ts` and `server.ts` (including `MCP_ALLOWED_GITHUB_LOGINS`) also read `process.env`. Check both places before adding a setting.
 - Crawlers are one module per source; a new source is a new file in `src/crawlers/`.
 
 <!-- base-actions-main-policy -->
