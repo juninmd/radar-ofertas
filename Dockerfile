@@ -6,7 +6,7 @@ ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
 # lockfile congelado: build reproduzível (antes resolvia versões a cada build)
 RUN bun install --production --frozen-lockfile
 
-FROM oven/bun:1.3-debian AS runtime
+FROM oven/bun:1.3-slim AS runtime
 WORKDIR /app
 
 # Install system Chromium and certificates
