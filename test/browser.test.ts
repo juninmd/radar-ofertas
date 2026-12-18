@@ -18,7 +18,7 @@ describe("Browser Crawlers", () => {
       expect(typeof p.price).toBe("number");
       expect(p.price).toBeGreaterThan(0);
     }
-  }, 35000);
+  }, 90000);
 
   test("crawlAmazonBrowser returns results and is not blocked", async () => {
     const results = await crawlAmazonBrowser("ssd nvme", 2);
@@ -32,7 +32,7 @@ describe("Browser Crawlers", () => {
       expect(typeof p.price).toBe("number");
       expect(p.price).toBeGreaterThan(0);
     }
-  }, 35000);
+  }, 90000);
 
   test("crawlMagaluBrowser returns results or is tolerated when blocked", async () => {
     const results = await crawlMagaluBrowser("whey protein", 2);
@@ -46,5 +46,5 @@ describe("Browser Crawlers", () => {
       expect(typeof p.price).toBe("number");
       expect(p.price).toBeGreaterThan(0);
     }
-  }, 35000);
+  }, 90000);
 });

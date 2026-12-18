@@ -20,13 +20,18 @@ type Crawler = (q: string, max: number) => Promise<ScrapedProduct[]>;
 
 // Aborta uma chamada de crawler que passe do teto. O browser pendurado por trás
 // pode até vazar, mas o ciclo segue e notifica as ofertas já coletadas.
-function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
-  return Promise.race([
-    p,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`timeout ${ms}ms: ${label}`)), ms),
-    ),
-  ]);
+async function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`timeout ${ms}ms: ${label}`)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const REAL: Record<string, Crawler> = {

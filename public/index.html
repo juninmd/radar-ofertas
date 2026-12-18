@@ -796,8 +796,17 @@
       const storeColor = (s) => (STORES[s] ? STORES[s][1] : "#9aa0c8");
       const catName = (c) => (CATS[c] ? CATS[c][0] : (c || "geral").replace(/-/g, " "));
       const catIcon = (c) => (CATS[c] ? CATS[c][1] : "tag");
+      // SQLite grava UTC sem fuso ("YYYY-MM-DD HH:MM:SS"): sem o Z o browser
+      // leria como hora local e o "visto há" ficaria errado pelo offset.
+      const parseUtc = (s) => {
+        if (s instanceof Date) return s;
+        if (typeof s === "number") return new Date(s);
+        if (!s) return new Date(NaN);
+        const v = String(s);
+        return new Date(/[zZ]$|[+-]\d\d:?\d\d$/.test(v) ? v : v.replace(" ", "T") + "Z");
+      };
       const ago = (d) => {
-        const s = Math.max(0, Math.floor((Date.now() - new Date(d)) / 1000));
+        const s = Math.max(0, Math.floor((Date.now() - parseUtc(d).getTime()) / 1000));
         if (s < 60) return "agora";
         if (s < 3600) return Math.floor(s / 60) + " min";
         if (s < 86400) return Math.floor(s / 3600) + " h";
@@ -933,7 +942,11 @@
           S.spotIdx = 0;
         }
         const d = S.spotList[S.spotIdx];
-        if (!d) { el.innerHTML = `<div class="spot-body"><div class="eyebrow">Achado do momento</div><p class="spot-title">Assim que o radar captar uma promoção real, ela aparece aqui.</p></div>`; return; }
+        if (!d) {
+          clearInterval(spotTimer); spotTimer = null;
+          el.innerHTML = `<div class="spot-body"><div class="eyebrow">Achado do momento</div><p class="spot-title">Assim que o radar captar uma promoção real, ela aparece aqui.</p></div>`;
+          return;
+        }
         el.style.setProperty("--c", storeColor(d.source));
         el.innerHTML = `
           <div class="spot-img spot-fade" data-act="open" data-id="${d.id}" style="cursor:pointer">${img(d)}</div>
@@ -1018,7 +1031,7 @@
           score: (a, b) => (b.score || 0) - (a.score || 0),
           price_asc: (a, b) => a.price - b.price,
           price_desc: (a, b) => b.price - a.price,
-          recent: (a, b) => new Date(b.created_at) - new Date(a.created_at),
+          recent: (a, b) => parseUtc(b.created_at) - parseUtc(a.created_at),
         };
         return list.sort(by[S.sort] || by.recent);
       }
@@ -1097,7 +1110,7 @@
             ${dd > 0 ? `<span class="sticker">-${Math.round(dd)}%<small>${tierOf(d) ? tierOf(d).label + " OFF" : "VS MÉDIA"}</small></span>` : ""}
           </div>
           <div class="cbody">
-            <div class="meta"><span class="cat"><i data-lucide="${catIcon(d.category)}"></i>${esc(catName(d.category))}</span><span title="${esc(new Date(d.created_at).toLocaleString("pt-BR"))}"><i data-lucide="clock" style="vertical-align:-2px"></i> ${ago(d.created_at)}</span></div>
+            <div class="meta"><span class="cat"><i data-lucide="${catIcon(d.category)}"></i>${esc(catName(d.category))}</span><span title="${esc(parseUtc(d.created_at).toLocaleString("pt-BR"))}"><i data-lucide="clock" style="vertical-align:-2px"></i> ${ago(d.created_at)}</span></div>
             <a class="ctitle" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener" title="${esc(d.title)}">${esc(d.title)}</a>
             <div class="prices"><span class="now">${brl(d.price)}</span>${d.avg_price > d.price ? `<span class="was">${brl(d.avg_price)}</span>` : ""}${savings(d) >= 1 ? `<span class="save">−${brl0(savings(d))}</span>` : ""}</div>
             <div class="viz">${rangeBar(d)}${sparkSVG(d.series, color)}</div>
@@ -1262,7 +1275,7 @@
         return out;
       }
       function drawChart(box, d) {
-        const pts = (d.seriesDates || []).filter((p) => typeof p.price === "number" && p.date).map((p) => ({ x: new Date(p.date).getTime(), y: p.price })).filter((p) => !isNaN(p.x)).sort((a, b) => a.x - b.x);
+        const pts = (d.seriesDates || []).filter((p) => typeof p.price === "number" && p.date).map((p) => ({ x: parseUtc(p.date).getTime(), y: p.price })).filter((p) => !isNaN(p.x)).sort((a, b) => a.x - b.x);
         if (pts.length < 2) {
           box.innerHTML = `<div style="padding:40px 10px;text-align:center;color:var(--muted);font-size:13px">Ainda há poucas leituras para desenhar a curva. O histórico cresce a cada varredura.</div>`;
           return;
