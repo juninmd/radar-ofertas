@@ -93,6 +93,19 @@ describe("mercado (mesmo produto entre lojas)", () => {
     expect(ref?.source).toBe("kabum");
     expect(ref?.minOther).toBe(380);
   });
+
+  test("índice invertido mantém o menor entre lojas e ignora acessório fora da faixa", () => {
+    const items = [
+      p("amazon", "SSD Kingston NV2 1TB M.2 NVMe", 400),
+      p("kabum", "SSD 1TB Kingston NV2 M.2 NVMe", 380),
+      p("magalu", "SSD Kingston NV2 1TB M.2 NVMe", 390),
+      p("shopee", "SSD Kingston NV2 1TB M.2 NVMe", 410),
+      p("amazon", "Capa protetora SSD Kingston NV2 1TB", 30),
+    ];
+    const refFor = buildMarket(items);
+    expect(refFor(items[0]!)).toEqual({ minOther: 380, source: "kabum", stores: 4 });
+    expect(refFor(items[4]!)).toBeNull();
+  });
 });
 
 describe("ML mais vendidos", () => {
