@@ -14,7 +14,8 @@ describe("calendário Black Friday", () => {
     config.season.mode = savedMode;
   });
 
-  test("última sexta de novembro", () => {
+  test("quarta quinta -> sexta seguinte (inclui ano com 5ª sexta)", () => {
+    expect(blackFridayDate(2024).toISOString().slice(0, 10)).toBe("2024-11-29");
     expect(blackFridayDate(2025).toISOString().slice(0, 10)).toBe("2025-11-28");
     expect(blackFridayDate(2026).toISOString().slice(0, 10)).toBe("2026-11-27");
     expect(blackFridayDate(2027).toISOString().slice(0, 10)).toBe("2027-11-26");

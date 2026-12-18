@@ -74,4 +74,22 @@ describe("radar-ofertas MCP", () => {
     });
     expect(await offline("t")).toBeNull();
   });
+
+  it("bounds the token cache even with fresh unique tokens", async () => {
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls++;
+      return Response.json({ login: "juninmd" });
+    };
+    const loginFor = createGithubVerifier(new Set(["juninmd"]), fetchImpl, () => 1_000);
+    await loginFor("tok-0");
+    for (let i = 1; i <= 1024; i++) await loginFor(`tok-${i}`);
+    expect(calls).toBe(1025);
+    // o mais antigo foi evictado: valida de novo em vez de crescer sem teto
+    await loginFor("tok-0");
+    expect(calls).toBe(1026);
+    // token recente continua em cache
+    await loginFor("tok-1024");
+    expect(calls).toBe(1026);
+  });
 });

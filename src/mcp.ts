@@ -18,6 +18,7 @@ const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 const MAX_TEXT = 60_000;
 const OK_TTL_MS = 5 * 60_000;
 const DENY_TTL_MS = 60_000;
+const MAX_VERIFIER_CACHE = 1024;
 
 export function parseAllowedLogins(raw: string | undefined): Set<string> {
   return new Set(
@@ -59,7 +60,11 @@ export function createGithubVerifier(
       login = null;
     }
     cache.set(key, { until: t + (login ? OK_TTL_MS : DENY_TTL_MS), login });
-    if (cache.size > 1024) for (const [k, v] of cache) if (v.until <= t) cache.delete(k);
+    if (cache.size > MAX_VERIFIER_CACHE) {
+      for (const [k, v] of cache) if (v.until <= t) cache.delete(k);
+      // Tokens novos (ainda dentro do TTL) não podem crescer o cache sem teto.
+      while (cache.size > MAX_VERIFIER_CACHE) cache.delete(cache.keys().next().value as string);
+    }
     return login;
   };
 }

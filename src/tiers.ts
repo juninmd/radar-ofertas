@@ -1,5 +1,7 @@
+import { config } from "./config.ts";
+
 // Faixas de desconto exibidas no dashboard e no Telegram. São a régua de
-// prioridade do ciclo: 15% < 30% < 50% < 60% < 80% < 90% < bug (>90%).
+// prioridade do ciclo: 15% < 30% < 50% < 60% < 80% < 90% < bug (>90% por padrão).
 export type TierId = "15" | "30" | "50" | "60" | "80" | "90" | "bug";
 
 export interface DiscountTier {
@@ -25,10 +27,20 @@ export const TIER_THRESHOLDS = [15, 30, 50, 60, 80, 90] as const;
 const BUG_TIER = DISCOUNT_TIERS[DISCOUNT_TIERS.length - 1]!;
 const REGULAR_TIERS = DISCOUNT_TIERS.slice(0, -1);
 
-/** Faixa do desconto; `null` abaixo de 15%. Bug é estritamente acima de 90%. */
-export function discountTier(discountPct: number): DiscountTier | null {
+function bugTier(threshold: number): DiscountTier {
+  if (threshold === BUG_TIER.min) return BUG_TIER;
+  const label = `BUG ${Number.isInteger(threshold) ? threshold : threshold.toFixed(1)}%+`;
+  return { ...BUG_TIER, min: threshold, label };
+}
+
+/** Faixa do desconto; `null` abaixo de 15%. Bug é estritamente acima do limite configurado. */
+export function discountTier(
+  discountPct: number,
+  bugThreshold: number = config.priceBugDiscountPct,
+): DiscountTier | null {
   if (!Number.isFinite(discountPct)) return null;
-  if (discountPct > 90) return BUG_TIER;
+  const limit = Number.isFinite(bugThreshold) ? Math.max(0, bugThreshold) : 90;
+  if (discountPct > limit) return bugTier(limit);
   for (let i = REGULAR_TIERS.length - 1; i >= 0; i--) {
     const tier = REGULAR_TIERS[i]!;
     if (discountPct >= tier.min) return tier;
@@ -37,8 +49,8 @@ export function discountTier(discountPct: number): DiscountTier | null {
 }
 
 /** 0..7 para ordenar ofertas por faixa (0 = fora das faixas). */
-export function tierRank(discountPct: number): number {
-  return discountTier(discountPct)?.rank ?? 0;
+export function tierRank(discountPct: number, bugThreshold: number = config.priceBugDiscountPct): number {
+  return discountTier(discountPct, bugThreshold)?.rank ?? 0;
 }
 
 export interface RankedDeal {

@@ -1,7 +1,8 @@
 import { config } from "./config.ts";
 
-// Calendário da Black Friday (BR): última sexta de novembro = 4ª sexta, pois
-// novembro tem 30 dias. "Black November" = o mês inteiro até a Cyber Monday.
+// Calendário da Black Friday (BR): sexta seguinte à 4ª quinta de novembro.
+// Não é sempre a 4ª sexta: quando 1/nov cai numa sexta (ex.: 2024), o mês
+// tem uma 5ª sexta e a BF é dia 29, não 22.
 export type SeasonPhase = "none" | "black-november" | "black-friday" | "cyber-monday";
 
 export interface SeasonInfo {
@@ -18,8 +19,8 @@ const DAY = 86_400_000;
 
 export function blackFridayDate(year: number): Date {
   const firstNov = new Date(Date.UTC(year, 10, 1));
-  const toFriday = (5 - firstNov.getUTCDay() + 7) % 7;
-  return new Date(Date.UTC(year, 10, 1 + toFriday + 21));
+  const toThursday = (4 - firstNov.getUTCDay() + 7) % 7;
+  return new Date(Date.UTC(year, 10, 1 + toThursday + 22)); // 4ª quinta + 1 dia
 }
 
 export function seasonInfo(now = new Date()): SeasonInfo {

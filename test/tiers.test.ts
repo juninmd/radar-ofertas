@@ -24,6 +24,14 @@ describe("faixas de desconto", () => {
     expect(discountTier(Number.NaN)).toBeNull();
   });
 
+  test("limite de bug configurável move a faixa e o rank", () => {
+    expect(discountTier(85, 85)?.id).toBe("80");
+    expect(discountTier(85.01, 85)?.id).toBe("bug");
+    expect(discountTier(85.01, 85)?.label).toBe("BUG 85%+");
+    expect(tierRank(91, 95)).toBe(6);
+    expect(tierRank(96, 95)).toBe(7);
+  });
+
   test("rank cresce com a faixa", () => {
     expect(tierRank(10)).toBe(0);
     expect(tierRank(15)).toBe(1);

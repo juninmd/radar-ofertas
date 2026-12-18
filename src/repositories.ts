@@ -54,7 +54,7 @@ export class ProductRepository extends BaseRepository {
          VALUES ($source, $external_id, $title, $url, $category, $image, $image_source, $query,
                  $rating, $reviews, $sold, $rank, $badges, datetime('now'), datetime('now'))
          ON CONFLICT(source, external_id) DO UPDATE SET
-           title=$title, url=$url, image=COALESCE($image, image), image_source=$image_source, query=$query,
+           title=$title, url=$url, category=$category, image=COALESCE($image, image), image_source=$image_source, query=$query,
            rating=COALESCE($rating, rating), reviews=COALESCE($reviews, reviews),
            sold_count=COALESCE($sold, sold_count), best_seller_rank=COALESCE($rank, best_seller_rank),
            badges=CASE WHEN $badges <> '' THEN $badges ELSE badges END,
