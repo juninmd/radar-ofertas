@@ -5,7 +5,7 @@ preços, mantém **histórico**, detecta **promoções reais** (preço abaixo da
 histórica), **notifica no Telegram** e aprende com seu **feedback (👍/👎)** para
 priorizar as categorias que você curte. Análise opcional via **LiteLLM**.
 
-Stack: **Bun** + TypeScript + `bun:sqlite`, `Bun.serve`, `Bun.SQL` (Postgres) e `bun test` nativos. Dependências: cheerio (parsing) e puppeteer (fallback de browser anti-bot).
+Stack: **Bun** + TypeScript + `bun:sqlite`, `Bun.serve`, `Bun.SQL` (Postgres) e `bun test` nativos. Dependências: cheerio (parsing), puppeteer/puppeteer-extra (fallback de browser anti-bot) e `@modelcontextprotocol/sdk` + zod (endpoint MCP).
 
 ## Como funciona
 
@@ -142,9 +142,10 @@ Dashboard (`public/index.html`, sem build):
 
 | Método | Rota | Descrição |
 |---|---|---|
+| GET | `/` | dashboard estático (`public/index.html`, sem build) |
 | GET | `/health` | healthcheck |
-| GET | `/api/deals?limit=N` | ofertas recentes |
-| GET | `/api/top?hours=24&limit=20` | melhores ofertas (1 por produto) por score |
+| GET | `/api/deals?limit=N` | ofertas recentes (limite até 200) |
+| GET | `/api/top?hours=24&limit=20` | melhores ofertas (1 por produto), por faixa de desconto, foco e score |
 | GET | `/api/season` | fase da temporada (Black Friday) e ajustes ativos |
 | GET | `/api/queries` | termos de busca do crawler |
 | POST / DELETE | `/api/queries` | `{ "query": "whey" }` adiciona (até 120 caracteres) / remove um termo (404 se não existir); exige `ADMIN_TOKEN` |
@@ -156,7 +157,7 @@ Dashboard (`public/index.html`, sem build):
 ## Testes
 
 ```bash
-bun test   # sem rede: detecção, recomendação, parsers (fixtures) e ensaio do ciclo Black Friday
+bun test   # detecção, recomendação, parsers (fixtures), ciclo Black Friday e smoke dos crawlers de browser (Chromium; tolera bloqueio de rede)
 ```
 
 ## Deploy (cluster k3s via app-charts / ArgoCD)
@@ -173,8 +174,9 @@ Todas estão comentadas em `.env.example`. Resumo por grupo:
 | Grupo | Variáveis |
 |---|---|
 | Execução | `RUN_MODE`, `PORT`, `DB_PATH`, `LOG_LEVEL`, `CRAWL_INTERVAL_MIN` |
-| Coleta | `CRAWL_SOURCES`, `CRAWL_QUERIES`, `CRAWL_PRIORITY_QUERIES`, `PRIORITY_SOURCES`, `PRIORITY_CATEGORIES`, `MAX_PER_QUERY`, `CRAWL_CONCURRENCY`, `BESTSELLER_SOURCES` |
-| Detecção | `MIN_HISTORY_POINTS`, `MIN_HISTORY_HOURS`, `Z_THRESHOLD`, `MIN_DISCOUNT_PCT`, `NOTIFY_SCORE`, `PRICE_BUG_DISCOUNT_PCT`, `LISTPRICE_MIN_DISCOUNT_PCT`, `LISTPRICE_NOTIFY`, `REDEAL_DROP_PCT`, `MARKET_TOLERANCE_PCT`, `POPULARITY_WEIGHT`, `AI_SKIP_PASS` |
-| Envio | `MAX_NOTIFICATIONS_PER_CYCLE`, `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_POLL_CALLBACKS`, `TELEGRAM_MIN_INTERVAL_MS` |
+| Coleta | `CRAWL_SOURCES`, `CRAWL_QUERIES`, `CRAWL_PRIORITY_QUERIES`, `PRIORITY_SOURCES`, `PRIORITY_CATEGORIES`, `MAX_PER_QUERY`, `CRAWL_CONCURRENCY`, `CRAWL_TIMEOUT_MS`, `BESTSELLER_SOURCES` |
+| Detecção | `PRICE_HISTORY_DAYS`, `MIN_HISTORY_POINTS`, `MIN_HISTORY_HOURS`, `Z_THRESHOLD`, `MIN_DISCOUNT_PCT`, `NOTIFY_SCORE`, `PRICE_BUG_DISCOUNT_PCT`, `LISTPRICE_MIN_DISCOUNT_PCT`, `LISTPRICE_NOTIFY`, `REDEAL_DROP_PCT`, `MARKET_TOLERANCE_PCT`, `POPULARITY_WEIGHT`, `AI_SKIP_PASS` |
+| Envio | `MAX_NOTIFICATIONS_PER_CYCLE`, `TELEGRAM_ENABLED`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_POLL_CALLBACKS`, `TELEGRAM_MIN_INTERVAL_MS`, `PUBLISH_CHANNELS`, `DISCORD_WEBHOOK_URL`, `THREADS_ACCESS_TOKEN`, `TWITTER_API_KEY`, `TWITTER_API_SECRET`, `TWITTER_ACCESS_TOKEN`, `TWITTER_ACCESS_SECRET` |
+| Afiliados | `AMAZON_AFFILIATE_TAG`, `MAGALU_AFFILIATE_STORE`, `AWIN_PUBLISHER_ID`, `AWIN_MERCHANTS`, `SHOPEE_AFFILIATE_APP_ID`, `SHOPEE_AFFILIATE_SECRET`, `ALIEXPRESS_APP_KEY`, `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_TRACKING_ID`, `AFFILIATE_TIMEOUT_MS` |
 | Black Friday | `SEASON_MODE` (`auto`/`off`/`force`), `BF_BASELINE_CUTOFF`, `BF_CRAWL_INTERVAL_MIN`, `BF_PEAK_CRAWL_INTERVAL_MIN`, `BF_MAX_NOTIFICATIONS_PER_CYCLE`, `BF_QUERIES` |
-| IA / banco | `LITELLM_ENABLED`, `LITELLM_API_BASE`, `LITELLM_API_KEY`, `LITELLM_MODEL`, `LITELLM_TIMEOUT_MS`, `CLUSTER_DATABASE_URL` |
+| IA / banco / admin | `LITELLM_ENABLED`, `LITELLM_API_BASE`, `LITELLM_API_KEY`, `LITELLM_MODEL`, `LITELLM_TIMEOUT_MS`, `CLUSTER_DATABASE_URL`, `ADMIN_TOKEN`, `MCP_ALLOWED_GITHUB_LOGINS` |

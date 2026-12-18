@@ -39,27 +39,75 @@ const MATCH = 0.75;
 
 export function buildMarket(products: ScrapedProduct[]): (p: ScrapedProduct) => MarketRef | null {
   const toks = products.map((p) => productTokens(p.title));
-  const cache = new Map<ScrapedProduct, MarketRef | null>();
+  const info = products.map((p, i) => ({
+    product: p,
+    tokens: toks[i]!,
+    size: toks[i]!.size,
+    nums: [...toks[i]!].filter((t) => /\d/.test(t)),
+  }));
+
+  // Índice invertido token -> produtos: evita comparar todos os pares (n²) a
+  // cada ciclo. Um produto só pode casar se compartilhar >= 3 tokens.
+  const postings = new Map<string, number[]>();
+  for (let i = 0; i < info.length; i++) {
+    for (const t of info[i]!.tokens) {
+      const list = postings.get(t);
+      if (list) list.push(i);
+      else postings.set(t, [i]);
+    }
+  }
+
+  const overlap = new Map<number, number>();
+  const results = new Map<ScrapedProduct, MarketRef | null>();
+  const byProduct = new Map(products.map((p, i) => [p, info[i]!]));
+
   return (p) => {
-    if (cache.has(p)) return cache.get(p)!;
-    const mine = productTokens(p.title);
+    if (results.has(p)) return results.get(p)!;
+    let mine = byProduct.get(p);
+    if (!mine) {
+      const tokens = productTokens(p.title);
+      mine = {
+        product: p,
+        tokens,
+        size: tokens.size,
+        nums: [...tokens].filter((t) => /\d/.test(t)),
+      };
+    }
+    overlap.clear();
+    for (const t of mine.tokens) {
+      const list = postings.get(t);
+      if (!list) continue;
+      for (const j of list) {
+        if (products[j] === p) continue;
+        overlap.set(j, (overlap.get(j) ?? 0) + 1);
+      }
+    }
+
     let minOther = Infinity;
     let source = "";
     const stores = new Set([p.source]);
-    for (let i = 0; i < products.length; i++) {
-      const o = products[i];
-      if (o.source === p.source) continue;
+    for (const [j, inter] of overlap) {
+      const o = info[j]!;
+      if (o.product.source === p.source) continue;
+      if (inter < 3) continue;
+      if (inter / Math.min(mine.size, o.size) < MATCH) continue;
+      // números precisam bater: "ssd 1tb" ≠ "ssd 2tb"
+      if (
+        mine.nums.length &&
+        o.nums.length &&
+        !mine.nums.some((n) => o.nums.includes(n))
+      )
+        continue;
       // faixa de preço plausível p/ o mesmo item (evita casar acessório com produto)
-      if (o.price < p.price * 0.5 || o.price > p.price * 2) continue;
-      if (similarity(mine, toks[i]) < MATCH) continue;
-      stores.add(o.source);
-      if (o.price < minOther) {
-        minOther = o.price;
-        source = o.source;
+      if (o.product.price < p.price * 0.5 || o.product.price > p.price * 2) continue;
+      stores.add(o.product.source);
+      if (o.product.price < minOther) {
+        minOther = o.product.price;
+        source = o.product.source;
       }
     }
     const ref = Number.isFinite(minOther) ? { minOther, source, stores: stores.size } : null;
-    cache.set(p, ref);
+    results.set(p, ref);
     return ref;
   };
 }
