@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS price_history (
 );
 CREATE INDEX IF NOT EXISTS idx_price_product ON price_history(product_id);
 CREATE INDEX IF NOT EXISTS idx_price_product_captured ON price_history(product_id, captured_at DESC);
+-- cobre o MIN(price) histórico por produto sem varrer o histórico inteiro
+CREATE INDEX IF NOT EXISTS idx_price_product_price ON price_history(product_id, price);
 
 CREATE TABLE IF NOT EXISTS deals (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
