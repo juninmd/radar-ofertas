@@ -15,6 +15,7 @@ import { crawlCasasBahia, crawlPontofrio, crawlExtra } from "./extra.ts";
 import { crawlZoom, crawlBuscape } from "./mosaico.ts";
 import { crawlAmazonBestsellers, crawlMercadoLivreBestsellers } from "./bestsellers.ts";
 import { orderSources } from "./sources.ts";
+import { recordSourceRun } from "../sourceHealth.ts";
 
 type Crawler = (q: string, max: number) => Promise<ScrapedProduct[]>;
 
@@ -154,13 +155,22 @@ export async function crawlAll(extraQueries: string[] = []): Promise<ScrapedProd
   ];
   const started = Date.now();
 
-  const guard = (label: string, fn: () => Promise<ScrapedProduct[]>) => async () => {
+  const guard = (label: string, fn: () => Promise<ScrapedProduct[]>, trackAs?: string) => async () => {
+    let items: ScrapedProduct[] = [];
     try {
-      return await fn();
+      items = await fn();
     } catch (e) {
       log.warn(`fonte ${label} abortada`, (e as Error).message);
-      return [] as ScrapedProduct[];
     }
+    // Coleta vazia vira linha em crawl_runs: é o que acusa uma loja bloqueada.
+    if (trackAs) {
+      try {
+        await recordSourceRun(trackAs, items.length);
+      } catch (e) {
+        log.warn(`saúde da fonte ${trackAs} não gravada`, (e as Error).message);
+      }
+    }
+    return items;
   };
   const tasks = [
     ...config.bestsellerSources
@@ -174,7 +184,7 @@ export async function crawlAll(extraQueries: string[] = []): Promise<ScrapedProd
         }),
       ),
     ...orderSources(config.sources, config.prioritySources).map((source) =>
-      guard(source, () => crawlSource(source, queries)),
+      guard(source, () => crawlSource(source, queries), source),
     ),
   ];
   const perSource = await withConcurrency(tasks, config.crawlConcurrency);

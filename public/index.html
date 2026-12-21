@@ -789,7 +789,14 @@
       const brl = (v) => (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
       const brl0 = (v) => (v ?? 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
       const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-      const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "#");
+      // identifica este navegador no voto (um voto por oferta); sem localStorage o servidor usa o IP
+      const voterId = () => {
+        try {
+          let v = localStorage.getItem("radar:voter");
+          if (!v) { v = (crypto.randomUUID?.() || String(Math.random()).slice(2) + Date.now()).replace(/[^A-Za-z0-9_-]/g, ""); localStorage.setItem("radar:voter", v); }
+          return v;
+        } catch { return undefined; }
+      };
       const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
       const icons = () => window.lucide && lucide.createIcons({ attrs: { "aria-hidden": "true" } });
       const storeName = (s) => (STORES[s] ? STORES[s][0] : s || "loja");
@@ -956,7 +963,7 @@
             <div class="spot-price"><span class="now">${brl(d.price)}</span>${d.avg_price > d.price ? `<span class="was num" style="text-decoration:line-through;color:var(--faint)">${brl(d.avg_price)}</span>` : ""}${disc(d) ? `<span class="tag warn num">-${Math.round(disc(d))}%${tierOf(d) ? " · " + tierOf(d).label : ""}</span>` : ""}</div>
             ${d.ai_comment ? `<div class="ai"><i data-lucide="sparkles"></i>${esc(d.ai_comment)}</div>` : savings(d) ? `<span class="save">Você economiza ${brl(savings(d))} vs. a média</span>` : ""}
             <div class="spot-actions">
-              <a class="btn primary" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener"><i data-lucide="shopping-bag"></i>Ver na loja</a>
+              <a class="btn primary" href="/r/${Number(d.id)}" target="_blank" rel="noopener"><i data-lucide="shopping-bag"></i>Ver na loja</a>
               <button class="btn" data-act="open" data-id="${d.id}"><i data-lucide="chart-line"></i>Histórico</button>
             </div>
           </div>
@@ -1111,14 +1118,14 @@
           </div>
           <div class="cbody">
             <div class="meta"><span class="cat"><i data-lucide="${catIcon(d.category)}"></i>${esc(catName(d.category))}</span><span title="${esc(parseUtc(d.created_at).toLocaleString("pt-BR"))}"><i data-lucide="clock" style="vertical-align:-2px"></i> ${ago(d.created_at)}</span></div>
-            <a class="ctitle" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener" title="${esc(d.title)}">${esc(d.title)}</a>
+            <a class="ctitle" href="/r/${Number(d.id)}" target="_blank" rel="noopener" title="${esc(d.title)}">${esc(d.title)}</a>
             <div class="prices"><span class="now">${brl(d.price)}</span>${d.avg_price > d.price ? `<span class="was">${brl(d.avg_price)}</span>` : ""}${savings(d) >= 1 ? `<span class="save">−${brl0(savings(d))}</span>` : ""}</div>
             <div class="viz">${rangeBar(d)}${sparkSVG(d.series, color)}</div>
             <div class="tags">${signalTags(d)}${isLow(d) ? `<span class="tag good"><i data-lucide="award"></i>menor preço já visto</span>` : ""}${trendTag(d)}${d.points ? `<span class="tag"><i data-lucide="activity"></i>${d.points} leituras</span>` : ""}</div>
             ${d.ai_comment ? `<div class="ai"><i data-lucide="sparkles"></i>${esc(d.ai_comment)}</div>` : ""}
             <div class="cfoot">
               ${scoreRing(d.score)}
-              <a class="btn primary go" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener"><i data-lucide="shopping-bag"></i><span>Ir à loja</span></a>
+              <a class="btn primary go" href="/r/${Number(d.id)}" target="_blank" rel="noopener"><i data-lucide="shopping-bag"></i><span>Ir à loja</span></a>
               <button class="btn icon" data-act="open" data-id="${d.id}" title="Histórico de preço" aria-label="Histórico de preço"><i data-lucide="chart-line"></i></button>
               <button class="btn icon vote up ${v === 1 ? "on" : ""}" data-act="vote" data-v="1" data-id="${d.id}" aria-pressed="${v === 1}" title="Curti: mais ofertas assim" aria-label="Curti"><i data-lucide="thumbs-up"></i></button>
               <button class="btn icon vote down ${v === -1 ? "on" : ""}" data-act="vote" data-v="-1" data-id="${d.id}" aria-pressed="${v === -1}" title="Não curti: menos ofertas assim" aria-label="Não curti"><i data-lucide="thumbs-down"></i></button>
@@ -1156,7 +1163,7 @@
         const prev = S.votes[id] || 0;
         if (prev === v) return toast("Você já avaliou essa oferta assim", "signal", "info");
         try {
-          const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dealId: id, vote: v }) });
+          const r = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dealId: id, vote: v, voter: voterId() }) });
           if (!r.ok) throw new Error();
           S.votes[id] = v; store.set("radar:votes", S.votes);
           $$(`.vote[data-id="${id}"]`).forEach((b) => { const on = Number(b.dataset.v) === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
@@ -1197,7 +1204,9 @@
         finally { clearInterval(tm); b.disabled = false; b.classList.remove("busy"); lbl.textContent = "Varrer lojas"; radar.boost(false); }
       }
       function copyLink(d) {
-        const u = safeUrl(d.url);
+        // /d/:id abre uma página com prévia (preço, desconto, foto) e leva à loja pelo link de afiliado
+        const u = `${location.origin}/d/${Number(d.id)}`;
+        if (navigator.share) return navigator.share({ title: d.title, url: u }).catch(() => {});
         navigator.clipboard?.writeText(u).then(() => toast("Link copiado", "good", "link"), () => toast("Não deu para copiar. Link: " + u, "bad"));
       }
 
@@ -1252,7 +1261,7 @@
         const d = S.deals.find((x) => x.id === S.openId); if (!d) return;
         const fav = S.favs.has(d.product_id ?? d.id), v = S.votes[d.id] || 0;
         $("#d-foot").innerHTML = `
-          <a class="btn primary go" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener"><i data-lucide="shopping-bag"></i>Comprar na ${esc(storeName(d.source))}</a>
+          <a class="btn primary go" href="/r/${Number(d.id)}" target="_blank" rel="noopener"><i data-lucide="shopping-bag"></i>Comprar na ${esc(storeName(d.source))}</a>
           <button class="btn icon fav-d ${fav ? "vote up on" : ""}" data-act="fav" data-id="${d.id}" title="Favoritar (F)" aria-pressed="${fav}" aria-label="Favoritar"><i data-lucide="heart" ${fav ? 'style="fill:currentColor"' : ""}></i></button>
           <button class="btn icon vote up ${v === 1 ? "on" : ""}" data-act="vote" data-v="1" data-id="${d.id}" aria-pressed="${v === 1}" aria-label="Curti"><i data-lucide="thumbs-up"></i></button>
           <button class="btn icon vote down ${v === -1 ? "on" : ""}" data-act="vote" data-v="-1" data-id="${d.id}" aria-pressed="${v === -1}" aria-label="Não curti"><i data-lucide="thumbs-down"></i></button>`;

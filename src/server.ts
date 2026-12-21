@@ -8,9 +8,14 @@ import { DealService } from "./services.ts";
 import { globalCache } from "./cache.ts";
 import { getSearchQueries, addSearchQuery, removeSearchQuery } from "./db.ts";
 import { parseLimit } from "./query.ts";
+import { redirectToStore, dealPage } from "./dealPages.ts";
+import { handleCommand } from "./alerts.ts";
+import { SourceHealthRepository } from "./sourceHealth.ts";
+import { ClickRepository } from "./clicks.ts";
 import { createMcpHandler, loopbackApi, parseAllowedLogins } from "./mcp.ts";
 
 const dealService = new DealService();
+const VOTER_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 // Simple in-memory rate limiter
 const rateLimits = new Map<string, { count: number; resetTime: number }>();
@@ -145,15 +150,26 @@ export function startServer() {
           });
         }
         else if (pathname === "/api/feedback" && req.method === "POST") {
-          const body = (await req.json().catch(() => null)) as { dealId?: number; vote?: number } | null;
+          const body = (await req.json().catch(() => null)) as { dealId?: number; vote?: number; voter?: string } | null;
           const dealId = Number(body?.dealId);
           const vote = body?.vote === 1 ? 1 : body?.vote === -1 ? -1 : null;
           if (!Number.isFinite(dealId) || vote === null) {
             response = json({ error: "dealId e vote (1|-1) obrigatórios" }, 400);
           } else {
-            const ok = dealService.registerVote(dealId, vote);
+            // Um voto por votante e oferta: id gerado pelo navegador, ou o IP quando ele não manda.
+            const voter = typeof body?.voter === "string" && VOTER_ID.test(body.voter) ? `web:${body.voter}` : `ip:${ip}`;
+            const ok = dealService.registerVote(dealId, vote, voter);
             response = json({ ok }, ok ? 200 : 404);
           }
+        }
+        else if (req.method === "GET" && /^\/r\/\d+$/.test(pathname)) {
+          response = await redirectToStore(Number(pathname.slice(3)));
+        }
+        else if (req.method === "GET" && /^\/d\/\d+$/.test(pathname)) {
+          response = dealPage(Number(pathname.slice(3)), url.origin);
+        }
+        else if (pathname === "/api/sources" && req.method === "GET") {
+          response = json({ sources: new SourceHealthRepository().status(), clicks24h: new ClickRepository().bySource(24) });
         }
         else if (pathname === "/api/crawl" && req.method === "POST" && isCycleRunning()) {
           response = json({ error: "ciclo já em andamento" }, 409);
@@ -208,7 +224,11 @@ export function startServer() {
   if (config.telegram.enabled && config.telegram.botToken && config.telegram.pollCallbacks) {
     const offsetRef = { offset: 0 };
     const poll = () =>
-      pollCallbacks((dealId, vote) => dealService.registerVote(dealId, vote), offsetRef).catch(
+      pollCallbacks(
+        (dealId, vote, voter) => dealService.registerVote(dealId, vote, voter),
+        offsetRef,
+        (chatId, text) => handleCommand(chatId, text),
+      ).catch(
         (e) => log.debug("pollCallbacks erro", (e as Error).message),
       );
     setInterval(() => void poll(), 5000);

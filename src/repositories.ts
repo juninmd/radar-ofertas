@@ -309,9 +309,11 @@ export class DealRepository extends BaseRepository {
 }
 
 export class FeedbackRepository extends BaseRepository {
-  insert(dealId: number | null, category: string, keywords: string, vote: 1 | -1) {
+  /** Com `voter`, votar de novo na mesma oferta troca o voto em vez de somar. */
+  insert(dealId: number | null, category: string, keywords: string, vote: 1 | -1, voter?: string) {
+    const upsert = voter && dealId !== null ? " ON CONFLICT(deal_id, voter) WHERE voter IS NOT NULL DO UPDATE SET vote = excluded.vote, created_at = datetime('now')" : "";
     this.db
-      .query("INSERT INTO feedback (deal_id, category, keywords, vote) VALUES ($did, $cat, $kw, $vote)")
-      .run({ $did: dealId, $cat: category, $kw: keywords, $vote: vote });
+      .query(`INSERT INTO feedback (deal_id, category, keywords, vote, voter) VALUES ($did, $cat, $kw, $vote, $voter)${upsert}`)
+      .run({ $did: dealId, $cat: category, $kw: keywords, $vote: vote, $voter: voter ?? null });
   }
 }

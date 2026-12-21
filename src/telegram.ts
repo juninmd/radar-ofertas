@@ -9,7 +9,7 @@ import { seasonInfo } from "./season.ts";
 const fmt = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const SOURCE_LABEL: Record<string, string> = {
+export const SOURCE_LABEL: Record<string, string> = {
   mercadolivre: "Mercado Livre",
   amazon: "Amazon",
   magalu: "Magazine Luiza",
@@ -99,7 +99,7 @@ export function socialProof(d: Pick<DealView, "best_seller_rank" | "badges" | "r
   return parts.join(" · ");
 }
 
-function escapeHtml(s: string) {
+export function escapeHtml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
@@ -167,6 +167,24 @@ export function canSendAsPhoto(image: string | null | undefined, caption: string
   return !!image && /^https?:\/\//.test(image) && caption.length <= PHOTO_CAPTION_MAX;
 }
 
+/** Mensagem de texto avulsa (alerta, resumo, aviso). Respeita o mesmo ritmo e o 429 do envio de ofertas. */
+export async function sendText(chatId: string | number, html: string): Promise<boolean> {
+  if (!config.telegram.enabled || process.env.TELEGRAM_ENABLED === "false" || !config.telegram.botToken) return false;
+  try {
+    const res = await sendTelegram(`https://api.telegram.org/bot${config.telegram.botToken}`, "sendMessage", {
+      chat_id: chatId,
+      text: html,
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+    });
+    if (!res.ok) log.warn(`Telegram HTTP ${res.status}`, await res.text());
+    return res.ok;
+  } catch (e) {
+    log.warn("Falha Telegram", (e as Error).message);
+    return false;
+  }
+}
+
 export async function notifyDeal(d: DealView): Promise<boolean> {
   const caption = buildCaption(d);
   if (!config.telegram.enabled || process.env.TELEGRAM_ENABLED === "false") {
@@ -210,32 +228,43 @@ export async function notifyDeal(d: DealView): Promise<boolean> {
   }
 }
 
-// Processa callbacks de botões (long-polling) p/ registrar feedback.
+// Processa callbacks de botões e comandos de chat (long-polling).
+// `onCommand` devolve a resposta HTML de um comando (/alerta...) ou null para ignorar.
 export async function pollCallbacks(
-  onVote: (dealId: number, vote: 1 | -1) => void,
+  onVote: (dealId: number, vote: 1 | -1, voter?: string) => void,
   offsetRef: { offset: number },
+  onCommand?: (chatId: string, text: string) => string | null,
 ): Promise<void> {
   if (!config.telegram.enabled || process.env.TELEGRAM_ENABLED === "false" || !config.telegram.botToken) return;
   try {
+    const allowed = encodeURIComponent(JSON.stringify(onCommand ? ["callback_query", "message"] : ["callback_query"]));
     const res = await fetch(
-      `https://api.telegram.org/bot${config.telegram.botToken}/getUpdates?timeout=0&offset=${offsetRef.offset}&allowed_updates=["callback_query"]`,
+      `https://api.telegram.org/bot${config.telegram.botToken}/getUpdates?timeout=0&offset=${offsetRef.offset}&allowed_updates=${allowed}`,
     );
     if (!res.ok) return;
     const json = (await res.json()) as {
       result?: {
         update_id: number;
-        callback_query?: { id: string; data?: string };
+        callback_query?: { id: string; data?: string; from?: { id: number } };
+        message?: { text?: string; chat: { id: number; type: string } };
       }[];
     };
     for (const u of json.result ?? []) {
       offsetRef.offset = u.update_id + 1;
+      const msg = u.message;
+      if (msg?.text && onCommand && msg.chat.type === "private") {
+        const reply = onCommand(String(msg.chat.id), msg.text);
+        if (reply) await sendText(msg.chat.id, reply);
+        continue;
+      }
       const data = u.callback_query?.data;
       if (!data) continue;
       const [action, idStr] = data.split(":");
       const id = Number(idStr);
       if (!Number.isFinite(id)) continue;
-      if (action === "like") onVote(id, 1);
-      else if (action === "dislike") onVote(id, -1);
+      const voter = u.callback_query?.from ? `tg:${u.callback_query.from.id}` : undefined;
+      if (action === "like") onVote(id, 1, voter);
+      else if (action === "dislike") onVote(id, -1, voter);
       // ack
       await fetch(
         `https://api.telegram.org/bot${config.telegram.botToken}/answerCallbackQuery`,

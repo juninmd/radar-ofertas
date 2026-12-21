@@ -57,6 +57,42 @@ CREATE TABLE IF NOT EXISTS feedback (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_cat ON feedback(category);
+
+-- cliques no botão "Ir à loja" (rota /r/:id)
+CREATE TABLE IF NOT EXISTS clicks (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  deal_id    INTEGER NOT NULL,
+  source     TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_clicks_created ON clicks(created_at);
+
+-- resultado de cada coleta por loja (saúde das fontes)
+CREATE TABLE IF NOT EXISTS crawl_runs (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  source     TEXT NOT NULL,
+  items      INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_crawl_runs_source ON crawl_runs(source, id DESC);
+
+-- alerta de preço-alvo pedido pelo Telegram
+CREATE TABLE IF NOT EXISTS price_alerts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  chat_id    TEXT NOT NULL,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  target     REAL NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  fired_at   TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_alerts_chat ON price_alerts(chat_id);
+CREATE INDEX IF NOT EXISTS idx_alerts_open ON price_alerts(fired_at);
+
+-- um resumo diário por horário (evita reenviar no ciclo seguinte)
+CREATE TABLE IF NOT EXISTS digest_log (
+  slot    TEXT PRIMARY KEY,
+  sent_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `);
 
   // Migrações aditivas (bancos antigos): coluna nova só entra se faltar.
@@ -69,6 +105,9 @@ CREATE INDEX IF NOT EXISTS idx_feedback_cat ON feedback(category);
     badges: "TEXT NOT NULL DEFAULT ''",
   });
   addColumns(db, "deals", { flags: "TEXT NOT NULL DEFAULT ''" });
+  // Um voto por votante e oferta; linhas antigas (voter NULL) ficam como estão.
+  addColumns(db, "feedback", { voter: "TEXT" });
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_feedback_voter ON feedback(deal_id, voter) WHERE voter IS NOT NULL;");
   db.exec("CREATE INDEX IF NOT EXISTS idx_deals_product ON deals(product_id, created_at DESC);");
 }
 
