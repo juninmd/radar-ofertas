@@ -64,11 +64,21 @@ export class PriceAlertRepository extends BaseRepository {
     return (this.db.query("SELECT price FROM price_history WHERE product_id = $p ORDER BY captured_at DESC, id DESC LIMIT 1").get({ $p: productId }) as { price: number } | null)?.price;
   }
 
+  hasOpen(chatId: string, productId: number): boolean {
+    return this.db.query("SELECT 1 FROM price_alerts WHERE chat_id = $c AND product_id = $p AND fired_at IS NULL").get({ $c: chatId, $p: productId }) !== null;
+  }
+
   countOpen(chatId: string): number {
     return (this.db.query("SELECT COUNT(*) n FROM price_alerts WHERE chat_id = $c AND fired_at IS NULL").get({ $c: chatId }) as { n: number }).n;
   }
 
+  /** Um alerta aberto por chat e produto: repetir o comando (ex.: sem ver a confirmação) só troca o alvo. */
   add(chatId: string, productId: number, target: number): number {
+    const open = this.db.query("SELECT id FROM price_alerts WHERE chat_id = $c AND product_id = $p AND fired_at IS NULL").get({ $c: chatId, $p: productId }) as { id: number } | null;
+    if (open) {
+      this.db.query("UPDATE price_alerts SET target = $t WHERE id = $id").run({ $t: target, $id: open.id });
+      return open.id;
+    }
     return Number(
       this.db.query("INSERT INTO price_alerts (chat_id, product_id, target) VALUES ($c, $p, $t)").run({ $c: chatId, $p: productId, $t: target })
         .lastInsertRowid,
@@ -121,7 +131,7 @@ export function handleCommand(chatId: string, text: string, repo = new PriceAler
   if (!product) return "Não achei esse produto no radar. Tente menos palavras do título.";
   const now = repo.currentPrice(product.id);
   if (now !== undefined && now <= cmd.target) return `Já está em ${fmt(now)}, igual ou abaixo de ${fmt(cmd.target)}. Escolha um valor menor para ser avisado de uma queda.`;
-  if (repo.countOpen(chatId) >= MAX_ALERTS_PER_CHAT) return `Limite de ${MAX_ALERTS_PER_CHAT} alertas. Remova um com <code>/cancelar &lt;número&gt;</code>.`;
+  if (!repo.hasOpen(chatId, product.id) && repo.countOpen(chatId) >= MAX_ALERTS_PER_CHAT) return `Limite de ${MAX_ALERTS_PER_CHAT} alertas. Remova um com <code>/cancelar &lt;número&gt;</code>.`;
   const id = repo.add(chatId, product.id, cmd.target);
   return `🔔 Alerta #${id} criado: <b>${escapeHtml(product.title)}</b>\nAviso quando chegar a ${fmt(cmd.target)} ou menos${now !== undefined ? ` (agora ${fmt(now)})` : ""}.`;
 }
