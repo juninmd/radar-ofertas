@@ -213,10 +213,10 @@ export class DealService {
   }
 
   /** Registra voto (👍/👎) vindo do dashboard ou do Telegram. */
-  registerVote(dealId: number, vote: 1 | -1) {
+  registerVote(dealId: number, vote: 1 | -1, voter?: string) {
     const deal = this.dealRepo.getById(dealId);
     if (!deal) return false;
-    this.feedbackRepo.insert(dealId, deal.category, keywords(deal.title).join(","), vote);
+    this.feedbackRepo.insert(dealId, deal.category, keywords(deal.title).join(","), vote, voter);
     return true;
   }
 

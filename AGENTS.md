@@ -25,6 +25,8 @@ bun test           # all tests in test/
 - `src/pipeline.ts`, `src/deal.ts`, `src/market.ts`, `src/season.ts` - crawl cycle and deal detection
 - `src/crawlers/` - one module per source (7 files)
 - `src/affiliate/` - one affiliate linker per network; `index.ts` picks by source and falls back to the store URL
+- `src/dealPages.ts`, `src/clicks.ts` - `/r/:id` (affiliate redirect + click count) and `/d/:id` (share page with og: preview)
+- `src/alerts.ts` - Telegram `/alerta` price-target alerts; `src/digest.ts` - daily Top do dia; `src/sourceHealth.ts` - per-store crawl health and alerts
 - `src/publishers/` - extra channels (Discord, Threads, X) enabled by `PUBLISH_CHANNELS`
 - `src/db.ts`, `src/clusterDb.ts`, `src/repositories.ts`, `src/schema.ts` - SQLite and Postgres access
 - `src/mcp.ts` - read-only MCP endpoint (`/mcp`) for megabrain, GitHub-token auth (`MCP_ALLOWED_GITHUB_LOGINS`)

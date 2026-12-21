@@ -4,6 +4,8 @@ import { DealService, type Candidate } from "./services.ts";
 import { buildMarket } from "./market.ts";
 import { seasonTuning } from "./season.ts";
 import { compareRanked } from "./tiers.ts";
+import { fireDueAlerts } from "./alerts.ts";
+import { maybeSendDigest } from "./digest.ts";
 import type { ScrapedProduct } from "./types.ts";
 
 export interface CycleResult {
@@ -59,6 +61,19 @@ async function cycle(crawl: Crawl): Promise<CycleResult> {
     }
   }
 
+  // Alertas de preço-alvo: um cruzamento em memória com os preços recém-gravados.
+  try {
+    const prices = new Map<string, number>();
+    for (const p of products) {
+      const key = `${p.source}:${p.externalId}`;
+      prices.set(key, Math.min(prices.get(key) ?? Infinity, p.price));
+    }
+    const fired = await fireDueAlerts(prices);
+    if (fired) log.info(`${fired} alerta(s) de preço-alvo enviados`);
+  } catch (e) {
+    log.error("alertas de preço falharam", (e as Error).message);
+  }
+
   // Fase 2: o orçamento de mensagens vai para as MELHORES ofertas do ciclo.
   // Faixa de desconto primeiro (90%+ antes de 50%+), depois foco (Magalu,
   // suplementos, mercado) e só então o score combinado.
@@ -75,6 +90,12 @@ async function cycle(crawl: Crawl): Promise<CycleResult> {
     } catch (e) {
       log.error(`notificação falhou (deal ${c.dealId})`, (e as Error).message);
     }
+  }
+
+  try {
+    if (await maybeSendDigest((h, n) => dealService.getTopDeals(h, n))) log.info("resumo diário enviado");
+  } catch (e) {
+    log.error("resumo diário falhou", (e as Error).message);
   }
 
   log.info(

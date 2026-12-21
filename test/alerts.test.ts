@@ -1,0 +1,79 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+process.env.DB_PATH = join(mkdtempSync(join(tmpdir(), "radar-ofertas-")), "test.sqlite"); // :memory: abriria um banco por conexão
+process.env.TELEGRAM_ENABLED = "false";
+process.env.LITELLM_ENABLED = "false";
+process.env.CLUSTER_DATABASE_URL = "";
+
+let mod: typeof import("../src/alerts.ts");
+let repo: InstanceType<typeof import("../src/alerts.ts").PriceAlertRepository>;
+
+beforeAll(async () => {
+  mod = await import("../src/alerts.ts");
+  repo = new mod.PriceAlertRepository();
+  const service = new (await import("../src/services.ts")).DealService();
+  for (const [id, title, price] of [["A1", "Whey Protein Alerta 900g", 100], ["A2", "Creatina Alerta 300g", 60]] as const) {
+    await service.processScrapedProduct({ source: "amazon", externalId: id, title, url: `https://www.amazon.com.br/dp/${id}`, price, query: "x", imageSource: "real" });
+  }
+});
+
+describe("parsePrice", () => {
+  test.each([["80", 80], ["79,90", 79.9], ["R$ 1.299,90", 1299.9], ["1.299", 1299], ["0", null], ["abc", null], ["-5", null]])("%s", (raw, want) => {
+    expect(mod.parsePrice(raw)).toBe(want);
+  });
+});
+
+describe("comandos do Telegram", () => {
+  test("/alerta cria o alerta e /alertas lista", () => {
+    const r = mod.handleCommand("chat1", "/alerta 80 whey 900g", repo)!;
+    expect(r).toContain("Alerta #");
+    expect(mod.handleCommand("chat1", "/alertas", repo)).toContain("Whey Protein Alerta 900g");
+    expect(mod.handleCommand("chat2", "/alertas", repo)).toContain("não tem alertas");
+  });
+
+  test("alvo igual ou acima do preço atual é recusado (não haveria o que esperar)", () => {
+    expect(mod.handleCommand("chat3", "/alerta 150 creatina", repo)).toContain("Já está em");
+  });
+
+  test("produto desconhecido, uso errado e texto comum", () => {
+    expect(mod.handleCommand("c", "/alerta 10 produto-que-nao-existe", repo)).toContain("Não achei");
+    expect(mod.handleCommand("c", "/alerta whey", repo)).toContain("Use:");
+    expect(mod.handleCommand("c", "oi", repo)).toBeNull();
+  });
+
+  test("termos com % e _ não viram curinga", () => {
+    expect(mod.handleCommand("c", "/alerta 10 %", repo)).toContain("Não achei");
+  });
+
+  test("/cancelar só remove alerta do próprio chat", () => {
+    const id = Number(/#(\d+)/.exec(mod.handleCommand("chat4", "/alerta 50 creatina", repo)!)![1]);
+    expect(mod.handleCommand("outro", `/cancelar ${id}`, repo)).toContain("Não encontrei");
+    expect(mod.handleCommand("chat4", `/cancelar ${id}`, repo)).toContain("removido");
+  });
+
+  test("limite de alertas por chat", () => {
+    for (let i = 0; i < mod.MAX_ALERTS_PER_CHAT; i++) mod.handleCommand("cheio", `/alerta ${40 + i} creatina`, repo);
+    expect(mod.handleCommand("cheio", "/alerta 30 creatina", repo)).toContain("Limite");
+  });
+});
+
+describe("disparo no ciclo", () => {
+  test("avisa só quando o preço coletado chega ao alvo, uma vez, e mantém aberto se o envio falha", async () => {
+    mod.handleCommand("disp", "/alerta 70 whey 900g", repo);
+    const sent: string[] = [];
+    const link = async (_s: string, u: string) => u;
+    const ok = async (c: string, h: string) => (sent.push(`${c}|${h}`), true);
+
+    expect(await mod.fireDueAlerts(new Map([["amazon:A1", 85]]), repo, ok, link)).toBe(0);
+    expect(await mod.fireDueAlerts(new Map([["amazon:A1", 69]]), repo, async () => false, link)).toBe(0);
+    // alvos 80 (chat1) e 70 (disp) estão abertos para o mesmo produto: ambos disparam
+    expect(await mod.fireDueAlerts(new Map([["amazon:A1", 69]]), repo, ok, link)).toBe(2);
+    const mine = sent.find((m) => m.startsWith("disp|"))!;
+    expect(mine).toContain("Whey Protein Alerta 900g");
+    expect(mine).toContain("69,00");
+    expect(await mod.fireDueAlerts(new Map([["amazon:A1", 60]]), repo, ok, link)).toBe(0);
+  });
+});

@@ -11,6 +11,10 @@ const bool = (k: string, d = false) => {
   return v == null ? d : ["1", "true", "yes", "on"].includes(v.toLowerCase());
 };
 
+// "8,20" -> [8, 20]; entradas fora de 0..23 são ignoradas (lista vazia = recurso desligado).
+const hours = (k: string): number[] =>
+  [...new Set(env(k).split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n >= 0 && n <= 23))].sort((a, b) => a - b);
+
 export const config = {
   runMode: env("RUN_MODE", "SERVER").toUpperCase(), // SERVER | CRAWL
   port: num("PORT", 3005),
@@ -123,6 +127,19 @@ export const config = {
   // bug de precificação: desconto absurdo (ex: PS5 por R$100) = erro de preço.
   // Acima de 90% (a faixa "bug" da régua de tiers).
   priceBugDiscountPct: num("PRICE_BUG_DISCOUNT_PCT", 90),
+
+  // Base pública (https://radar.exemplo) usada nas metas de prévia de /d/:id. Vazio = origem da requisição.
+  publicBaseUrl: env("PUBLIC_BASE_URL").replace(/\/+$/, ""),
+
+  // Resumo diário "Top do dia" no Telegram. DIGEST_HOURS vazio = desligado.
+  digest: {
+    hours: hours("DIGEST_HOURS"), // horas locais, ex.: 8,20
+    tz: env("DIGEST_TZ", "America/Sao_Paulo"),
+    size: Math.min(Math.max(num("DIGEST_SIZE", 5), 1), 10),
+  },
+
+  // Avisa no Telegram quando uma loja entrega 0 itens por N ciclos seguidos. 0 = desligado.
+  sourceAlertAfter: num("SOURCE_ALERT_AFTER", 3),
 
   telegram: {
     enabled: bool("TELEGRAM_ENABLED", true),
