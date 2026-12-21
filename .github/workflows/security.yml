@@ -4,8 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
   schedule:
     - cron: '0 0 * * 0'
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   scan:
