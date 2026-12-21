@@ -15,7 +15,8 @@ beforeAll(async () => {
   mod = await import("../src/alerts.ts");
   repo = new mod.PriceAlertRepository();
   const service = new (await import("../src/services.ts")).DealService();
-  for (const [id, title, price] of [["A1", "Whey Protein Alerta 900g", 100], ["A2", "Creatina Alerta 300g", 60]] as const) {
+  const limite = Array.from({ length: 11 }, (_, i) => [`L${i}`, `Item Limite ${i} Exemplo`, 100] as const);
+  for (const [id, title, price] of [["A1", "Whey Protein Alerta 900g", 100], ["A2", "Creatina Alerta 300g", 60], ...limite] as const) {
     await service.processScrapedProduct({ source: "amazon", externalId: id, title, url: `https://www.amazon.com.br/dp/${id}`, price, query: "x", imageSource: "real" });
   }
 });
@@ -48,6 +49,14 @@ describe("comandos do Telegram", () => {
     expect(mod.handleCommand("c", "/alerta 10 %", repo)).toContain("Não achei");
   });
 
+  test("repetir o comando para o mesmo produto troca o alvo em vez de duplicar", () => {
+    mod.handleCommand("dup", "/alerta 70 whey 900g", repo);
+    mod.handleCommand("dup", "/alerta 65 whey 900g", repo);
+    const rows = repo.listOpen("dup");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].target).toBe(65);
+  });
+
   test("/cancelar só remove alerta do próprio chat", () => {
     const id = Number(/#(\d+)/.exec(mod.handleCommand("chat4", "/alerta 50 creatina", repo)!)![1]);
     expect(mod.handleCommand("outro", `/cancelar ${id}`, repo)).toContain("Não encontrei");
@@ -55,8 +64,9 @@ describe("comandos do Telegram", () => {
   });
 
   test("limite de alertas por chat", () => {
-    for (let i = 0; i < mod.MAX_ALERTS_PER_CHAT; i++) mod.handleCommand("cheio", `/alerta ${40 + i} creatina`, repo);
-    expect(mod.handleCommand("cheio", "/alerta 30 creatina", repo)).toContain("Limite");
+    for (let i = 0; i < mod.MAX_ALERTS_PER_CHAT; i++) mod.handleCommand("cheio", `/alerta 40 item limite ${i} exemplo`, repo);
+    expect(mod.handleCommand("cheio", "/alerta 30 item limite 10 exemplo", repo)).toContain("Limite");
+    expect(mod.handleCommand("cheio", "/alerta 35 item limite 0 exemplo", repo)).toContain("Alerta #"); // trocar o alvo não conta
   });
 });
 
@@ -74,6 +84,8 @@ describe("disparo no ciclo", () => {
     const mine = sent.find((m) => m.startsWith("disp|"))!;
     expect(mine).toContain("Whey Protein Alerta 900g");
     expect(mine).toContain("69,00");
+    // só sobrou o alerta de alvo 65 do teste de repetição; depois de disparar, nada reabre
+    expect(await mod.fireDueAlerts(new Map([["amazon:A1", 60]]), repo, ok, link)).toBe(1);
     expect(await mod.fireDueAlerts(new Map([["amazon:A1", 60]]), repo, ok, link)).toBe(0);
   });
 });

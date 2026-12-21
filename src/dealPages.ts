@@ -8,6 +8,7 @@ import { SOURCE_LABEL } from "./telegram.ts";
 import type { DealView } from "./db.ts";
 
 const LINK_TTL_MS = 10 * 60_000;
+const FALLBACK_TTL_MS = 30_000;
 const fmt = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -37,7 +38,8 @@ export async function redirectToStore(dealId: number, deps: DealPageDeps = {}): 
   let target = globalCache.get<string>(key);
   if (!target) {
     target = httpUrl(await (deps.link ?? affiliateUrl)(deal.source, store)) ?? store;
-    globalCache.set(key, target, LINK_TTL_MS);
+    // Link sem afiliado (rede sem credencial ou falha transitória) só vale por pouco tempo.
+    globalCache.set(key, target, target === store ? FALLBACK_TTL_MS : LINK_TTL_MS);
   }
   try {
     (deps.clicks ?? new ClickRepository()).record(deal.id, deal.source);
