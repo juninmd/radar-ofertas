@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "radar-ofertas",
+  "displayName": "Radar de Ofertas",
+  "version": "1.0.0",
+  "description": "Ofertas do radar-ofertas (Mercado Livre, Amazon, Magalu): recentes, melhores por desconto real, temporada de compras, buscas monitoradas e métricas. Somente leitura.",
+  "author": {
+    "name": "juninmd",
+    "url": "https://github.com/juninmd"
+  },
+  "repository": "https://github.com/juninmd/radar-ofertas",
+  "keywords": [
+    "ofertas",
+    "precos",
+    "mcp"
+  ]
+}

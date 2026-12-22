@@ -171,7 +171,32 @@ Dashboard (`public/index.html`, sem build):
 | GET | `/api/system/metrics` | uptime, memória e estatísticas do cache |
 | POST | `/api/feedback` | `{ "dealId": 1, "vote": 1 \| -1, "voter": "id-do-navegador" }`; um voto por votante e oferta (votar de novo troca o voto; sem `voter` vale o IP) |
 | POST | `/api/crawl` | dispara um ciclo manualmente (409 se já houver um rodando); exige `ADMIN_TOKEN` (sem ele configurado, responde 403) |
-| POST | `/mcp` | MCP (Streamable HTTP, stateless) para o megabrain: tools somente leitura (`list_deals`, `top_deals`, `season_status`, `list_search_queries`, `system_metrics`). Exige `Authorization: Bearer <token GitHub>` de um login em `MCP_ALLOWED_GITHUB_LOGINS` (vírgula); sem a variável a rota não existe |
+| POST | `/mcp` | servidor MCP somente leitura: ver [Agent plugin (MCP)](#agent-plugin-mcp) |
+
+## Agent plugin (MCP)
+
+Este repositório é um [Agent Plugin](https://agent-plugins.org): `plugin.json` descreve o pacote e `mcp.json` aponta para o servidor MCP que o próprio app expõe em `/mcp` (Streamable HTTP, somente leitura).
+
+| Ferramenta | O que responde |
+|---|---|
+| `list_deals` | ofertas mais recentes, com preço, desconto real e loja |
+| `top_deals` | melhores ofertas numa janela de horas, uma por produto |
+| `season_status` | temporada de compras, intervalo do crawler e se há um ciclo rodando |
+| `list_search_queries` | termos que o crawler monitora |
+| `system_metrics` | uptime, memória e cache do servidor |
+
+**No servidor.** `MCP_ALLOWED_GITHUB_LOGINS` (logins do GitHub, separados por vírgula) liga o `/mcp`. Sem ela, o endpoint não existe.
+
+**No Brain.** Em **Plugins**, cole `juninmd/radar-ofertas`, revise e instale. O Brain usa o endereço interno do cluster e envia a identidade GitHub; não há token para configurar no plugin.
+
+**Em outros clientes.** O servidor pede `Authorization: Bearer <token GitHub>` de um login da lista. Use um token fine-grained **sem nenhuma permissão**, porque ele só prova quem você é. No Claude Code:
+
+```bash
+claude mcp add --transport http radar-ofertas https://radar-ofertas.antonio-code.duckdns.org/mcp \
+  --header "Authorization: Bearer $TOKEN_DE_IDENTIDADE"
+```
+
+Ao mudar ferramentas ou endereço, suba a `version` do `plugin.json`. O Brain só troca de versão depois de uma nova revisão.
 
 ## Testes
 
