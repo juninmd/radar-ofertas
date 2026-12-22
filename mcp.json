@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "radar-ofertas": {
+      "type": "streamable-http",
+      "url": "https://radar-ofertas.antonio-code.duckdns.org/mcp",
+      "extensions": {
+        "io.github.juninmd.brain": {
+          "clusterUrl": "http://radar-ofertas.radar-ofertas.svc.cluster.local:3005/mcp",
+          "auth": "github_identity"
+        }
+      }
+    }
+  }
+}

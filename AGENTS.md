@@ -30,6 +30,7 @@ bun test           # all tests in test/
 - `src/publishers/` - extra channels (Discord, Threads, X) enabled by `PUBLISH_CHANNELS`
 - `src/db.ts`, `src/clusterDb.ts`, `src/repositories.ts`, `src/schema.ts` - SQLite and Postgres access
 - `src/mcp.ts` - read-only MCP endpoint (`/mcp`) for megabrain, GitHub-token auth (`MCP_ALLOWED_GITHUB_LOGINS`)
+- `plugin.json` + `mcp.json` (root): this repo is an Agent Plugin for `/mcp`. Bump `version` when tools or the URL change, and keep the README tool table in sync
 - `src/ai.ts` - LiteLLM verdicts; `src/telegram.ts` - notifications and callbacks; `src/recommend.ts` - feedback-based ranking
 - `src/config.ts` - all runtime settings, read from env vars
 - `test/` - Bun test suites, one per feature; `bunfig.toml` - test config
