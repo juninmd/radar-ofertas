@@ -139,12 +139,29 @@ export function cleanMlUrl(raw: string | undefined, fallback: string): string {
   return fallback;
 }
 
+const NAMED: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  ndash: "–", mdash: "—", hellip: "…", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
+  laquo: "«", raquo: "»", deg: "°", ordm: "º", ordf: "ª", reg: "®", trade: "™", copy: "©",
+};
+// Títulos de loja vêm com &eacute; &ccedil; &atilde;...: letra + marca combinante, em NFC.
+const MARKS: Record<string, [string, string]> = {
+  acute: ["\u0301", "aeiouy"], grave: ["\u0300", "aeiou"], circ: ["\u0302", "aeiou"],
+  tilde: ["\u0303", "ano"], uml: ["\u0308", "aeiouy"], cedil: ["\u0327", "c"],
+};
+for (const [mark, [combining, letters]] of Object.entries(MARKS)) {
+  for (const l of letters + letters.toUpperCase()) NAMED[`${l}${mark}`] = `${l}${combining}`.normalize("NFC");
+}
+const named = (n: string) => (Object.hasOwn(NAMED, n) ? NAMED[n] : undefined);
+
+/**
+ * Uma passada só: decodificar `&amp;` antes dos outros transformava o texto
+ * literal `&amp;lt;` em `<`. Numéricas usam fromCodePoint (emoji inteiro).
+ */
 export function decodeEntities(s: string): string {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .replace(/&#(\d+);/g, (_, d) => String.fromCharCode(Number(d)));
+  return s.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]{2,8}));/gi, (ref, dec, hex, name) => {
+    if (name) return named(name) ?? named(name.toLowerCase()) ?? ref;
+    const code = dec ? Number(dec) : Number.parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ref;
+  });
 }
