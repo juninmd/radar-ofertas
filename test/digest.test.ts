@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { config } from "../src/config.ts";
+import { config, parseHours } from "../src/config.ts";
 import { buildDigest, DigestLogRepository, dueSlot, maybeSendDigest, type DigestDeal } from "../src/digest.ts";
 
 const TZ = "America/Sao_Paulo";
@@ -7,6 +7,20 @@ const deal = (n: number): DigestDeal => ({ title: `Produto <b>${n}</b>`, source:
 const mutable = config.digest as { hours: number[]; tz: string; size: number };
 const original = [...mutable.hours];
 afterEach(() => { mutable.hours = original; });
+
+describe("parseHours", () => {
+  test("vazio desliga o resumo (não vira meia-noite)", () => {
+    expect(parseHours("")).toEqual([]);
+    expect(parseHours(" ")).toEqual([]);
+  });
+  test("entradas vazias no meio da lista não viram 0", () => {
+    expect(parseHours("8,,20")).toEqual([8, 20]);
+    expect(parseHours("8, ")).toEqual([8]);
+  });
+  test("0 explícito continua valendo; fora de 0..23 e repetidos saem", () => {
+    expect(parseHours("20,0,8,8,24,-1,x")).toEqual([0, 8, 20]);
+  });
+});
 
 describe("dueSlot", () => {
   test("usa a hora local do fuso, não UTC", () => {

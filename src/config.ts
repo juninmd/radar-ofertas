@@ -12,8 +12,10 @@ const bool = (k: string, d = false) => {
 };
 
 // "8,20" -> [8, 20]; entradas fora de 0..23 são ignoradas (lista vazia = recurso desligado).
-const hours = (k: string): number[] =>
-  [...new Set(env(k).split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n >= 0 && n <= 23))].sort((a, b) => a - b);
+// Entradas vazias saem antes do Number(): Number("") é 0 e ligaria o envio à meia-noite.
+export const parseHours = (raw: string): number[] =>
+  [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 23))].sort((a, b) => a - b);
+const hours = (k: string): number[] => parseHours(env(k));
 
 export const config = {
   runMode: env("RUN_MODE", "SERVER").toUpperCase(), // SERVER | CRAWL
