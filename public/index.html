@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#07080f" />
     <title>Radar de Ofertas</title>
+    <meta name="description" content="Promoções reais, medidas contra o histórico de preço de cada produto." />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
@@ -163,17 +167,12 @@
       }
       .top .row { height: var(--head-h); display: flex; align-items: center; gap: 14px; }
       .brand { display: flex; align-items: center; gap: 11px; font: 800 19px var(--f-display); letter-spacing: -0.03em; text-decoration: none; }
-      .brand-mark {
-        width: 36px; height: 36px; border-radius: 50%; position: relative; flex: none;
-        background: radial-gradient(circle, var(--signal-soft) 0 40%, transparent 41%), var(--surface-2);
-        border: 1px solid var(--line-strong); overflow: hidden;
-      }
-      .brand-mark::before {
-        content: ""; position: absolute; inset: 0; border-radius: 50%;
-        background: conic-gradient(from 0deg, transparent 0 290deg, var(--signal) 360deg);
-        animation: spin 2.6s linear infinite; opacity: .9;
-      }
-      .brand-mark::after { content: ""; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); top: 9px; left: 21px; box-shadow: 0 0 10px var(--accent); animation: blink 2.6s infinite; }
+      .brand-mark { width: 38px; height: 38px; flex: none; overflow: visible; }
+      .brand-mark .wave { fill: none; stroke: var(--signal); stroke-width: 40; stroke-linecap: round; animation: ping 2.6s var(--ease) infinite; }
+      .brand-mark .wave.far { opacity: .6; animation-delay: .25s; }
+      .brand-mark .tag-shape { fill: var(--accent); stroke: var(--accent); stroke-width: 44; stroke-linejoin: round; }
+      .brand-mark .hole { fill: var(--bg); }
+      @keyframes ping { 0%, 100% { stroke-opacity: 1; } 45% { stroke-opacity: .35; } }
       @keyframes spin { to { transform: rotate(360deg); } }
       @keyframes blink { 0%, 60%, 100% { opacity: .25; } 70% { opacity: 1; } }
       .brand small { display: block; font: 500 11px var(--f-body); color: var(--muted); letter-spacing: 0; margin-top: -2px; }
@@ -578,7 +577,12 @@
     <header class="top">
       <div class="wrap row">
         <a class="brand" href="#" aria-label="Radar de Ofertas — início">
-          <span class="brand-mark" aria-hidden="true"></span>
+          <svg class="brand-mark" viewBox="28 48 440 440" aria-hidden="true">
+            <path class="wave" d="M244 156A112 112 0 0 1 356 268" />
+            <path class="wave far" d="M244 84A184 184 0 0 1 428 268" />
+            <path class="tag-shape" d="M0-52 66 14V196H-66V14Z" transform="translate(244 268) rotate(45)" />
+            <circle class="hole" cx="244" cy="268" r="30" />
+          </svg>
           <span>Radar de Ofertas<small>promoções reais, não maquiagem</small></span>
         </a>
         <button class="live" id="live" title="Atualiza sozinho a cada 60s. Clique para atualizar agora." aria-label="Atualizar agora">

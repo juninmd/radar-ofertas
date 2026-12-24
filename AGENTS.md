@@ -29,6 +29,7 @@ bun test           # all tests in test/
 - `src/alerts.ts` - Telegram `/alerta` price-target alerts; `src/digest.ts` - daily Top do dia; `src/sourceHealth.ts` - per-store crawl health and alerts
 - `src/publishers/` - extra channels (Discord, Threads, X) enabled by `PUBLISH_CHANNELS`
 - `src/db.ts`, `src/clusterDb.ts`, `src/repositories.ts`, `src/schema.ts` - SQLite and Postgres access
+- `public/` - `index.html` (dashboard, no build step), `icon.svg` (logo source), PNG icons, `og.png` and `manifest.webmanifest`; `src/assets.ts` is the closed list of brand files the server exposes, so a new file in `public/` needs an entry there
 - `src/mcp.ts` - read-only MCP endpoint (`/mcp`) for megabrain, GitHub-token auth (`MCP_ALLOWED_GITHUB_LOGINS`)
 - `plugin.json` + `mcp.json` (root): this repo is an Agent Plugin for `/mcp`. Bump `version` when tools or the URL change, and keep the README tool table in sync
 - `src/ai.ts` - LiteLLM verdicts; `src/telegram.ts` - notifications and callbacks; `src/recommend.ts` - feedback-based ranking

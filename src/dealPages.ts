@@ -56,15 +56,18 @@ export function renderDealPage(d: DealView, origin: string): string {
   const desc = `Oferta na ${store}. Preço médio ${fmt(d.avg_price)}, agora ${fmt(d.price)}.`;
   const base = config.publicBaseUrl || origin;
   const image = d.image_source !== "demo" ? httpUrl(d.image) : null;
+  // Sem foto do produto, a prévia do WhatsApp/Telegram mostra a marca em vez de só texto.
+  const preview = image ?? `${base}/og.png`;
   return `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${esc(`${base}/d/${d.id}`)}">${image ? `<meta property="og:image" content="${esc(image)}">` : ""}
-<meta name="twitter:card" content="${image ? "summary_large_image" : "summary"}">
-<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#07080f;color:#eef0ff;display:grid;place-items:center;min-height:100vh;padding:16px}main{max-width:420px;width:100%}img{width:100%;max-height:300px;object-fit:contain;border-radius:14px;background:#fff}h1{font-size:20px}b.p{font-size:32px;color:#ff6a3d}a.b{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#ff6a3d;color:#1a0802;font-weight:700;text-decoration:none;margin-top:16px}a.s{display:block;text-align:center;color:#a3a9d0;margin-top:12px}</style>
-</head><body><main>${image ? `<img src="${esc(image)}" alt="" referrerpolicy="no-referrer">` : ""}
+<meta property="og:url" content="${esc(`${base}/d/${d.id}`)}"><meta property="og:image" content="${esc(preview)}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#07080f;color:#eef0ff;display:grid;place-items:center;min-height:100vh;padding:16px}main{max-width:420px;width:100%}img{width:100%;max-height:300px;object-fit:contain;border-radius:14px;background:#fff}h1{font-size:20px}b.p{font-size:32px;color:#ff6a3d}a.b{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#ff6a3d;color:#1a0802;font-weight:700;text-decoration:none;margin-top:16px}a.h{display:inline-flex;align-items:center;gap:10px;margin-bottom:16px;font-weight:800;text-decoration:none;color:inherit}a.h img{width:36px;height:36px;border-radius:9px;background:none}a.s{display:block;text-align:center;color:#a3a9d0;margin-top:12px}</style>
+</head><body><main><a class="h" href="/"><img src="/icon.svg" alt="">Radar de Ofertas</a>${image ? `<img src="${esc(image)}" alt="" referrerpolicy="no-referrer">` : ""}
 <h1>${esc(d.title)}</h1><p><b class="p">${esc(fmt(d.price))}</b>${pct > 0 ? ` <span>-${pct}% vs preço médio</span>` : ""}</p>
 <p>${esc(store)} · achado pelo Radar de Ofertas</p>
 <a class="b" href="/r/${d.id}" rel="nofollow noopener">Ver na loja</a><a class="s" href="/">Ver mais ofertas</a></main></body></html>`;

@@ -1,4 +1,5 @@
 import { clientIp, isAdminRequest } from "./adminAuth.ts";
+import { brandAsset } from "./assets.ts";
 import { config } from "./config.ts";
 import { log } from "./log.ts";
 import { isCycleRunning, runCrawlCycle } from "./pipeline.ts";
@@ -83,6 +84,7 @@ export function startServer() {
       let response: Response;
 
       try {
+        const asset = req.method === "GET" ? brandAsset(pathname) : null;
         const adminWrite =
           (pathname === "/api/crawl" && req.method === "POST") ||
           (pathname === "/api/queries" && (req.method === "POST" || req.method === "DELETE"));
@@ -114,6 +116,9 @@ export function startServer() {
           response = new Response(DASHBOARD, {
             headers: { "content-type": "text/html; charset=utf-8" },
           });
+        }
+        else if (asset) {
+          response = asset;
         }
         else if (pathname === "/api/deals" && req.method === "GET") {
           const limit = parseLimit(url.searchParams.get("limit"), 50, 200);
