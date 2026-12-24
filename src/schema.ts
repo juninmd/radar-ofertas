@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS deals (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   product_id   INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   price        REAL NOT NULL,
+  list_price   REAL,
   avg_price    REAL NOT NULL,
   discount_pct REAL NOT NULL,
   zscore       REAL NOT NULL,
@@ -104,7 +105,7 @@ CREATE TABLE IF NOT EXISTS digest_log (
     best_seller_rank: "INTEGER",
     badges: "TEXT NOT NULL DEFAULT ''",
   });
-  addColumns(db, "deals", { flags: "TEXT NOT NULL DEFAULT ''" });
+  addColumns(db, "deals", { flags: "TEXT NOT NULL DEFAULT ''", list_price: "REAL" });
   // Um voto por votante e oferta; linhas antigas (voter NULL) ficam como estão.
   addColumns(db, "feedback", { voter: "TEXT" });
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_feedback_voter ON feedback(deal_id, voter) WHERE voter IS NOT NULL;");
@@ -125,7 +126,7 @@ function addColumns(db: Database, table: string, cols: Record<string, string>): 
 
 // SELECT único da visão de oferta (dashboard, Telegram, API).
 export const DEAL_SELECT = `SELECT d.id, d.product_id, p.external_id, p.title, p.url, p.source, p.category, p.image, p.image_source,
-  d.price, d.avg_price, d.discount_pct, d.score, d.reasons, d.flags, d.ai_comment, d.created_at,
+  d.price, d.list_price, d.avg_price, d.discount_pct, d.score, d.reasons, d.flags, d.ai_comment, d.created_at,
   p.rating, p.reviews, p.sold_count, p.best_seller_rank, p.badges,
   (SELECT MIN(price) FROM price_history WHERE product_id = p.id) min_price,
   (SELECT MAX(price) FROM price_history WHERE product_id = p.id) max_price,
