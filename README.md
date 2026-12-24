@@ -1,4 +1,10 @@
-# 🔥 Radar de Ofertas
+<div align="center">
+
+<img src="public/og.png" alt="Radar de Ofertas: etiqueta de preço laranja emitindo ondas de radar. Promoções reais, medidas contra o histórico de preço." width="720" />
+
+# Radar de Ofertas
+
+</div>
 
 Crawler de e-commerce (**Mercado Livre, Amazon, Magazine Luiza**) que rastreia
 preços, mantém **histórico**, detecta **promoções reais** (preço abaixo da média

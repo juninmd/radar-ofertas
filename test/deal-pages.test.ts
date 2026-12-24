@@ -48,9 +48,11 @@ describe("/d/:id", () => {
     expect(html).toContain('og:url" content="https://radar.exemplo/d/7"');
   });
 
-  test("imagem de demonstração ou sem http não vira prévia", () => {
-    expect(renderDealPage(view({ image_source: "demo" }), "https://r")).not.toContain("og:image");
-    expect(renderDealPage(view({ image: "data:image/png;base64,AAA" }), "https://r")).not.toContain("og:image");
+  test("imagem de demonstração ou sem http não vira prévia: vai a marca", () => {
+    for (const over of [{ image_source: "demo" }, { image: "data:image/png;base64,AAA" }]) {
+      const ogImages = [...renderDealPage(view(over), "https://r").matchAll(/og:image" content="([^"]+)"/g)].map((m) => m[1]);
+      expect(ogImages).toEqual(["https://r/og.png"]);
+    }
   });
 
   test("oferta inexistente dá 404", () => {
