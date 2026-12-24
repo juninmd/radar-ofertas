@@ -5,7 +5,7 @@ preços, mantém **histórico**, detecta **promoções reais** (preço abaixo da
 histórica), **notifica no Telegram** e aprende com seu **feedback (👍/👎)** para
 priorizar as categorias que você curte. Análise opcional via **LiteLLM**.
 
-Stack: **Bun** + TypeScript + `bun:sqlite`, `Bun.serve`, `Bun.SQL` (Postgres) e `bun test` nativos. Dependências: cheerio (parsing), puppeteer/puppeteer-extra (fallback de browser anti-bot) e `@modelcontextprotocol/sdk` + zod (endpoint MCP).
+Stack: **Bun** + TypeScript + `bun:sqlite`, `Bun.serve`, `Bun.SQL` (Postgres) e `bun test` nativos. Dependências: parse5 + css-select (parsing), puppeteer/puppeteer-extra (fallback de browser anti-bot) e `@modelcontextprotocol/sdk` + zod (endpoint MCP).
 
 ![Dashboard do Radar de Ofertas](docs/evidence/dashboard.png)
 

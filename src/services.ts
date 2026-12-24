@@ -112,6 +112,7 @@ export class DealService {
     const dealId = this.dealRepo.insert({
       productId,
       price: ev.price,
+      listPrice: p.listPrice && p.listPrice > p.price ? p.listPrice : null,
       avg: ev.avg,
       discountPct: ev.discountPct,
       zscore: ev.zscore,
