@@ -1,10 +1,10 @@
 import puppeteerExtra from "puppeteer-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
 import type { Browser, Page } from "puppeteer";
-import * as cheerio from "cheerio";
 import { log } from "../log.ts";
 import type { ScrapedProduct } from "../types.ts";
-import { cleanMlUrl, decodeEntities, parseBrl } from "./base.ts";
+import { decodeEntities, parseBrl } from "./base.ts";
+import { parseAmazonListing, parseMercadoLivreListing } from "./listing.ts";
 import { MAGALU_ENDPOINTS, findProducts } from "./sites.ts";
 
 puppeteerExtra.use(StealthPlugin() as any);
@@ -103,55 +103,7 @@ export async function crawlMercadoLivreBrowser(query: string, max: number): Prom
     const html = await page.content();
     if (!html || html.length < 5000) return [];
 
-    const $ = cheerio.load(html);
-    const out: ScrapedProduct[] = [];
-    
-    $(".poly-card").each((i, el) => {
-      if (out.length >= max) return;
-      
-      const titleEl = $(el).find("a.poly-component__title").first();
-      const title = titleEl.text().trim();
-      const productUrl = titleEl.attr("href");
-      
-      const whole = $(el).find(".poly-price__current .andes-money-amount__fraction").first().text().trim();
-      const cents = $(el).find(".poly-price__current .andes-money-amount__cents").first().text().trim();
-
-      // preço "de" (riscado): andes-money-amount--previous
-      const prevWhole = $(el).find(".andes-money-amount--previous .andes-money-amount__fraction").first().text().trim();
-      const prevCents = $(el).find(".andes-money-amount--previous .andes-money-amount__cents").first().text().trim();
-
-      const image = $(el).find("img").first().attr("src") || $(el).find("img").first().attr("data-src");
-
-      if (title && whole) {
-        const cleanWhole = whole.replace(/[^\d]/g, "");
-        const cleanCents = cents.replace(/[^\d]/g, "");
-        const priceRaw = cleanCents ? `${cleanWhole},${cleanCents}` : `${cleanWhole}`;
-        const price = parseBrl(priceRaw);
-
-        let listPrice: number | undefined;
-        if (prevWhole) {
-          const lp = parseBrl(prevCents ? `${prevWhole.replace(/[^\d]/g, "")},${prevCents.replace(/[^\d]/g, "")}` : prevWhole.replace(/[^\d]/g, ""));
-          if (Number.isFinite(lp) && lp > price) listPrice = lp;
-        }
-
-        if (Number.isFinite(price) && price > 0) {
-          const cleanUrl = cleanMlUrl(productUrl ?? undefined, url);
-          const idm = cleanUrl.match(/MLB-?(\d+)/);
-          out.push({
-            source: "mercadolivre",
-            externalId: idm ? `MLB${idm[1]}` : `ml-${query}-${i}`,
-            title: decodeEntities(title),
-            url: cleanUrl,
-            image,
-            price,
-            listPrice,
-            query,
-            imageSource: "real",
-          });
-        }
-      }
-    });
-    
+    const out = parseMercadoLivreListing(html, query, max, url);
     log.debug(`ML browser "${query}" -> ${out.length} itens`);
     return out;
   } catch (e) {
@@ -194,63 +146,7 @@ export async function crawlAmazonBrowser(query: string, max: number): Promise<Sc
     const html = await page.content();
     if (!html || html.length < 5000) return [];
 
-    const $ = cheerio.load(html);
-    const out: ScrapedProduct[] = [];
-    const seenAsins = new Set<string>();
-    
-    $("[data-asin]").each((i, el) => {
-      if (out.length >= max) return;
-      
-      const asin = $(el).attr("data-asin");
-      if (!asin || asin.length < 5) return;
-      if (seenAsins.has(asin)) return;
-      
-      let title = $(el).find("h2 a span").first().text().trim();
-      if (!title) title = $(el).find("a.a-link-normal.a-text-normal").first().text().trim();
-      if (!title) title = $(el).find(".a-size-base-plus").first().text().trim();
-      if (!title) title = $(el).find(".a-size-medium").first().text().trim();
-      if (!title) title = $(el).find("h2").first().text().trim();
-      
-      const whole = $(el).find(".a-price-whole").first().text().trim();
-      const fraction = $(el).find(".a-price-fraction").first().text().trim();
-
-      // preço "de" (riscado): a-price.a-text-price > .a-offscreen
-      const prevRaw = $(el).find(".a-price.a-text-price .a-offscreen").first().text().trim();
-
-      const img = $(el).find("img.s-image").attr("src");
-
-      // URL canônica e limpa pelo ASIN (evita querystring de tracking gigante)
-      const productUrl = `https://www.amazon.com.br/dp/${asin}`;
-
-      if (title && whole) {
-        const cleanWhole = whole.replace(/[^\d]/g, "");
-        const cleanFraction = fraction.replace(/[^\d]/g, "");
-        const priceRaw = cleanFraction ? `${cleanWhole},${cleanFraction}` : `${cleanWhole}`;
-        const price = parseBrl(priceRaw);
-
-        let listPrice: number | undefined;
-        if (prevRaw) {
-          const lp = parseBrl(prevRaw);
-          if (Number.isFinite(lp) && lp > price) listPrice = lp;
-        }
-
-        if (Number.isFinite(price) && price > 0) {
-          seenAsins.add(asin);
-          out.push({
-            source: "amazon",
-            externalId: asin,
-            title: decodeEntities(title),
-            url: productUrl ?? `https://www.amazon.com.br/dp/${asin}`,
-            image: img,
-            price,
-            listPrice,
-            query,
-            imageSource: "real",
-          });
-        }
-      }
-    });
-    
+    const out = parseAmazonListing(html, query, max);
     log.debug(`Amazon browser "${query}" -> ${out.length} itens`);
     return out;
   } catch (e) {
