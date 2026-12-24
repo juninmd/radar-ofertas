@@ -180,6 +180,7 @@ export class PriceRepository extends BaseRepository {
 export interface DealInsert {
   productId: number;
   price: number;
+  listPrice?: number | null;
   avg: number;
   discountPct: number;
   zscore: number;
@@ -195,13 +196,14 @@ export class DealRepository extends BaseRepository {
     return (
       this.db
         .query(
-          `INSERT INTO deals (product_id, price, avg_price, discount_pct, zscore, score, reasons, flags, ai_comment, notified)
-           VALUES ($pid, $price, $avg, $disc, $z, $score, $reasons, $flags, $ai, $notified)
+          `INSERT INTO deals (product_id, price, list_price, avg_price, discount_pct, zscore, score, reasons, flags, ai_comment, notified)
+           VALUES ($pid, $price, $listPrice, $avg, $disc, $z, $score, $reasons, $flags, $ai, $notified)
            RETURNING id`,
         )
         .get({
           $pid: d.productId,
           $price: d.price,
+          $listPrice: d.listPrice ?? null,
           $avg: d.avg,
           $disc: d.discountPct,
           $z: d.zscore,
@@ -216,6 +218,14 @@ export class DealRepository extends BaseRepository {
 
   getRecent(limit = 50): DealView[] {
     return this.db.query(`${DEAL_SELECT} ORDER BY d.created_at DESC, d.id DESC LIMIT $lim`).all({ $lim: limit }) as DealView[];
+  }
+
+  /** Ofertas gravadas nas últimas N dias (base da auditoria de descontos). */
+  listSince(days: number): DealView[] {
+    const safeDays = Math.min(Math.max(Math.floor(days), 1), 365);
+    return this.db
+      .query(`${DEAL_SELECT} WHERE d.created_at >= datetime('now', $delta) ORDER BY d.created_at DESC, d.id DESC`)
+      .all({ $delta: `-${safeDays} days` }) as DealView[];
   }
 
   /** Melhores ofertas das últimas N horas (uma por produto), por score. */
