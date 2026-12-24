@@ -2,6 +2,7 @@ import { BaseRepository } from "./repositories.ts";
 import { affiliateUrl } from "./affiliate/index.ts";
 import { escapeHtml, sendText, SOURCE_LABEL } from "./telegram.ts";
 import { log } from "./log.ts";
+import { titleMatcher } from "./text.ts";
 
 export const MAX_ALERTS_PER_CHAT = 10;
 const MAX_TERMS = 6;
@@ -51,12 +52,11 @@ interface OpenAlert {
 }
 
 export class PriceAlertRepository extends BaseRepository {
+  /** Produto visto por último cujo título tem todos os termos. O LIKE do SQLite não ignora acento ("cafe" x "Café"). */
   findProduct(terms: string[]): ProductHit | null {
-    const like = (t: string) => `%${t.replace(/[\\%_]/g, "\\$&")}%`;
-    const where = terms.map(() => "title LIKE ? ESCAPE '\\'").join(" AND ");
-    return (this.db
-      .query(`SELECT id, title FROM products WHERE ${where} ORDER BY last_seen DESC, id DESC LIMIT 1`)
-      .get(...terms.map(like)) ?? null) as ProductHit | null;
+    const matches = titleMatcher(terms);
+    const products = this.db.query("SELECT id, title FROM products ORDER BY last_seen DESC, id DESC").all() as ProductHit[];
+    return products.find((p) => matches(p.title)) ?? null;
   }
 
   /** Último preço gravado do produto (mesma conexão do restante do repositório). */
