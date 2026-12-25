@@ -1,45 +1,52 @@
 # AGENTS.md
 
-Radar de Ofertas: e-commerce crawler (Mercado Livre, Amazon, Magazine Luiza) that keeps price history, detects real discounts against the historical average, notifies on Telegram and learns from user feedback. Optional AI analysis through LiteLLM.
-
-## Stack
-
-- Bun 1.3, TypeScript, `bun:sqlite`, `Bun.serve`, `Bun.SQL` (Postgres), `bun test`
-- Dependencies: cheerio (parsing), puppeteer (anti-bot browser fallback)
-- Docker: `oven/bun:1.3-debian`, exposes port 3005 (`Dockerfile`)
+Radar de Ofertas: crawls Brazilian stores (Mercado Livre, Amazon, Magalu and others), keeps price history, tells real discounts from inflated ones, notifies on Telegram and learns from 👍/👎. One Bun process, SQLite, no build step.
 
 ## Commands
 
 ```bash
 bun install
-bun run dev        # watch mode, runs src/index.ts
-bun run start      # run once as a server
-bun run crawl      # RUN_MODE=CRAWL: crawl cycle only
-bun test           # all tests in test/
+bun run dev        # server with reload, http://localhost:3005
+bun run crawl      # one crawl cycle, then exit
+bun test           # whole suite; bun test test/<file> for one
+bun audit          # must stay at 0
 ```
 
-## Structure
+There is no lint or typecheck script. Tests never send messages; browser tests pass with the network blocked, so a green `test/browser.test.ts` does not prove that a store still answers.
 
-- `src/index.ts` - entry point; `RUN_MODE` picks server or crawl
-- `src/server.ts` - `Bun.serve` HTTP API (admin routes use `adminAuth.ts`)
-- `src/pipeline.ts`, `src/deal.ts`, `src/market.ts`, `src/season.ts` - crawl cycle and deal detection
-- `src/crawlers/` - one module per source (7 files)
-- `src/affiliate/` - one affiliate linker per network; `index.ts` picks by source and falls back to the store URL
-- `src/dealPages.ts`, `src/clicks.ts` - `/r/:id` (affiliate redirect + click count) and `/d/:id` (share page with og: preview)
-- `src/alerts.ts` - Telegram `/alerta` price-target alerts; `src/digest.ts` - daily Top do dia; `src/sourceHealth.ts` - per-store crawl health and alerts
-- `src/publishers/` - extra channels (Discord, Threads, X) enabled by `PUBLISH_CHANNELS`
-- `src/db.ts`, `src/clusterDb.ts`, `src/repositories.ts`, `src/schema.ts` - SQLite and Postgres access
-- `src/mcp.ts` - read-only MCP endpoint (`/mcp`) for megabrain, GitHub-token auth (`MCP_ALLOWED_GITHUB_LOGINS`)
-- `plugin.json` + `mcp.json` (root): this repo is an Agent Plugin for `/mcp`. Bump `version` when tools or the URL change, and keep the README tool table in sync
-- `src/ai.ts` - LiteLLM verdicts; `src/telegram.ts` - notifications and callbacks; `src/recommend.ts` - feedback-based ranking
-- `src/config.ts` - all runtime settings, read from env vars
-- `test/` - Bun test suites, one per feature; `bunfig.toml` - test config
+## Map
 
-## Conventions
+| Path | What lives there |
+|---|---|
+| `src/index.ts` | entry point; `RUN_MODE` picks `SERVER` (API, dashboard, internal cycles) or `CRAWL` |
+| `src/pipeline.ts`, `src/services.ts` | the cycle: evaluate everything first, then spend the message budget on the best scores |
+| `src/deal.ts`, `market.ts`, `season.ts`, `tiers.ts`, `popularity.ts`, `recommend.ts` | what counts as a deal, and its score |
+| `src/crawlers/` | one module per store or family; `index.ts` maps source names to them, `listing.ts` parses search pages (parse5 + css-select), `browser.ts` is the Puppeteer fallback |
+| `src/repositories.ts`, `schema.ts`, `db.ts`, `clusterDb.ts` | SQLite access and additive migrations; optional Postgres mirror |
+| `src/telegram.ts`, `alerts.ts`, `digest.ts`, `sourceHealth.ts` | notifications, `/alerta` price targets, daily top, store health |
+| `src/publishers/`, `src/affiliate/` | extra channels (Discord, Threads, X); one affiliate linker per network, falling back to the store URL |
+| `src/server.ts`, `dealPages.ts`, `clicks.ts`, `adminAuth.ts` | HTTP API, `/r/:id` redirect, `/d/:id` share page, admin token |
+| `src/mcp.ts`, `plugin.json`, `mcp.json` | read-only MCP endpoint and its Agent Plugin manifest |
+| `public/` | dashboard (`index.html`, no build), logo and icons; `src/assets.ts` is the closed list of files the server exposes |
+| `docs/` | detection rules, channels, configuration, CI |
 
-- Tests use `bun test`. Keep new behavior covered in `test/`.
-- Most settings are read in `src/config.ts`, but `adminAuth.ts`, `ai.ts`, `clusterDb.ts` and `server.ts` (including `MCP_ALLOWED_GITHUB_LOGINS`) also read `process.env`. Check both places before adding a setting.
-- Crawlers are one module per source; a new source is a new file in `src/crawlers/`.
+## Rules
+
+- New behavior comes with a test in `test/`, one file per feature, using fixture HTML instead of the network.
+- New setting: add it to `src/config.ts`, `.env.example` and `docs/configuracao.md`. A few values are read straight from `process.env` in `adminAuth.ts`, `ai.ts`, `clusterDb.ts`, `browser.ts` and `server.ts`.
+- New store: add a module in `src/crawlers/` and register it in `src/crawlers/index.ts`.
+- MCP tools stay read-only. When one changes, bump `version` in `plugin.json` and update the README table.
+- User-facing text is Brazilian Portuguese. Commits are Conventional Commits in English.
+
+## Gotchas
+
+- Read the price stats before inserting the current price; the other order lets a price dilute its own discount.
+- A missing price is not zero. The crawlers return `NaN` or drop the item; keep it that way.
+- Telegram sends are spaced by `TELEGRAM_MIN_INTERVAL_MS`. Leave `TELEGRAM_POLL_CALLBACKS=false` when another consumer uses the same bot, or both get HTTP 409.
+- Admin routes (`POST /api/crawl`, writes on `/api/queries`) answer 403 while `ADMIN_TOKEN` is empty. That is intended.
+- The dashboard keeps its icons inline in the `ICONS` table; `test/dashboard-icons.test.ts` fails when one is missing.
+- `.env.example` points `CLUSTER_DATABASE_URL` at a cluster host. Empty it for local work.
+- Merging to `main` publishes the Docker image (`docker.yml`).
 
 <!-- base-actions-main-policy -->
 ## GitHub Actions — padrão obrigatório (@main)
@@ -53,9 +60,3 @@ bun test           # all tests in test/
   `juninmd/base-actions/.github/workflows/auto-merge-billing-blocked.yml`.
   Para impedir o merge automático de um PR, aplique a label `do-not-merge`.
 
-## Gotchas
-
-- Env vars (names only, see `.env.example`): `RUN_MODE`, `PORT`, `DB_PATH`, `LOG_LEVEL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `LITELLM_API_KEY`, `ADMIN_TOKEN`, `CLUSTER_DATABASE_URL`, plus crawl and notification tuning. Never commit values; `.env*` is ignored except `.env.example`.
-- Telegram sends are throttled by `TELEGRAM_MIN_INTERVAL_MS`; keep that limit when changing notification flow.
-- `data/`, `*.sqlite` and `*.log` are local state and ignored by git.
-- CI: `validate.yml`, `security.yml`, `sast.yml` and `docker.yml` call reusable workflows from `juninmd/base-actions`. Docker builds on push to `main`.
