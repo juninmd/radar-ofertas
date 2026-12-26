@@ -44,6 +44,7 @@ export interface DealView {
   image: string | null;
   image_source: string;
   price: number;
+  list_price: number | null;
   avg_price: number;
   discount_pct: number;
   score: number;
