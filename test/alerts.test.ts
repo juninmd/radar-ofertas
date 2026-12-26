@@ -16,7 +16,7 @@ beforeAll(async () => {
   repo = new mod.PriceAlertRepository();
   const service = new (await import("../src/services.ts")).DealService();
   const limite = Array.from({ length: 11 }, (_, i) => [`L${i}`, `Item Limite ${i} Exemplo`, 100] as const);
-  for (const [id, title, price] of [["A1", "Whey Protein Alerta 900g", 100], ["A2", "Creatina Alerta 300g", 60], ...limite] as const) {
+  for (const [id, title, price] of [["A1", "Whey Protein Alerta 900g", 100], ["A2", "Creatina Alerta 300g", 60], ["A3", "Café Pilão Torrado e Moído 500g", 25], ["A4", "FEIJÃO CARIOCA 1KG", 9], ...limite] as const) {
     await service.processScrapedProduct({ source: "amazon", externalId: id, title, url: `https://www.amazon.com.br/dp/${id}`, price, query: "x", imageSource: "real" });
   }
 });
@@ -47,6 +47,14 @@ describe("comandos do Telegram", () => {
 
   test("termos com % e _ não viram curinga", () => {
     expect(mod.handleCommand("c", "/alerta 10 %", repo)).toContain("Não achei");
+  });
+
+  test("acento e caixa não importam: no celular quase ninguém digita acento", () => {
+    for (const texto of ["/alerta 20 cafe pilao", "/alerta 20 CAFÉ pilão", "/alerta 20 Cafe Pila\u0303o moido"]) {
+      expect(mod.handleCommand("acento", texto, repo)).toContain("Café Pilão Torrado e Moído 500g");
+    }
+    expect(mod.handleCommand("acento", "/alerta 5 feijão", repo)).toContain("FEIJÃO CARIOCA 1KG");
+    expect(mod.handleCommand("acento", "/alerta 20 cafe melitta", repo)).toContain("Não achei");
   });
 
   test("repetir o comando para o mesmo produto troca o alvo em vez de duplicar", () => {
