@@ -25,6 +25,7 @@ There is no lint or typecheck script. Tests never send messages; browser tests p
 | `src/repositories.ts`, `schema.ts`, `db.ts`, `clusterDb.ts` | SQLite access and additive migrations; optional Postgres mirror |
 | `src/telegram.ts`, `alerts.ts`, `digest.ts`, `sourceHealth.ts` | notifications, `/alerta` price targets, daily top, store health |
 | `src/publishers/`, `src/affiliate/` | extra channels (Discord, Threads, X); one affiliate linker per network, falling back to the store URL |
+| `src/adviceCli.ts`, `priceAuditCli.ts`, `storeCompareCli.ts` | offline reports over the local SQLite: buying advice, inflated discounts, same product across stores |
 | `src/server.ts`, `dealPages.ts`, `clicks.ts`, `adminAuth.ts` | HTTP API, `/r/:id` redirect, `/d/:id` share page, admin token |
 | `src/mcp.ts`, `plugin.json`, `mcp.json` | read-only MCP endpoint and its Agent Plugin manifest |
 | `public/` | dashboard (`index.html`, no build), logo and icons; `src/assets.ts` is the closed list of files the server exposes |
@@ -46,7 +47,7 @@ There is no lint or typecheck script. Tests never send messages; browser tests p
 - Admin routes (`POST /api/crawl`, writes on `/api/queries`) answer 403 while `ADMIN_TOKEN` is empty. That is intended.
 - The dashboard keeps its icons inline in the `ICONS` table; `test/dashboard-icons.test.ts` fails when one is missing.
 - `.env.example` points `CLUSTER_DATABASE_URL` at a cluster host. Empty it for local work.
-- Merging to `main` publishes the Docker image (`docker.yml`).
+- Merging to `main` publishes the Docker image (`docker.yml`); a `feat`, `fix` or `perf` commit also creates a tag and a release (`release.yml`).
 
 <!-- base-actions-main-policy -->
 ## GitHub Actions — padrão obrigatório (@main)

@@ -157,12 +157,14 @@ Os testes não enviam mensagens. Os de navegador toleram rede bloqueada ou falta
 |---|---|
 | [Detecção](docs/deteccao.md) | referência de preço, faixas de desconto, mais vendidos e Black Friday |
 | [Canais e alertas](docs/canais.md) | Telegram, preço-alvo, resumo do dia, saúde das lojas, afiliados e cliques |
+| [Parecer de compra](docs/parecer-compra.md) | comprar agora, esperar ou observar, pelo histórico já coletado (linha de comando) |
+| [Comparador de lojas](docs/comparador-lojas.md) | o mesmo produto entre as lojas monitoradas (linha de comando) |
 | [Configuração](docs/configuracao.md) | todas as variáveis de ambiente, por grupo |
 | [CI](docs/ci.md) | workflows, permissões e guardrails |
 
 ## Deploy
 
-A `main` publica `ghcr.io/juninmd/radar-ofertas:latest`. Os manifests ficam em `app-charts/radar-ofertas/` (Deployment, Service, Ingress, CronJob de coleta, ExternalSecret e PVC), aplicados pelo ArgoCD num cluster k3s.
+A `main` publica `ghcr.io/juninmd/radar-ofertas:latest` e, quando entra um commit `feat`, `fix` ou `perf`, também uma tag e uma release. Os manifests ficam em `app-charts/radar-ofertas/` (Deployment, Service, Ingress, CronJob de coleta, ExternalSecret e PVC), aplicados pelo ArgoCD num cluster k3s.
 
 ## Limitações
 
