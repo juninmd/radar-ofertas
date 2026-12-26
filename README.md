@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="public/icon.svg" alt="" width="96" height="96" />
+
 # Radar de Ofertas
 
 **Encontra promoções de verdade no Mercado Livre, Amazon, Magalu e outras lojas, medindo cada preço contra o próprio histórico.**<br/>

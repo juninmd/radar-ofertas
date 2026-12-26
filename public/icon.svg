@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Radar de Ofertas">
+  <rect width="512" height="512" rx="116" fill="#0d0f1c"/>
+  <g fill="none" stroke-width="40" stroke-linecap="round">
+    <path d="M244 156A112 112 0 0 1 356 268" stroke="#2ee6d6"/>
+    <path d="M244 84A184 184 0 0 1 428 268" stroke="#17a89f"/>
+    <path d="M0-52 66 14V196H-66V14Z" fill="#ff6a3d" stroke="#ff6a3d" stroke-width="44" stroke-linejoin="round" transform="translate(244 268) rotate(45)"/>
+    <circle cx="244" cy="268" r="30" fill="#0d0f1c"/>
+  </g>
+</svg>
