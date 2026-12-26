@@ -5,7 +5,7 @@ Radar de Ofertas: e-commerce crawler (Mercado Livre, Amazon, Magazine Luiza) tha
 ## Stack
 
 - Bun 1.3, TypeScript, `bun:sqlite`, `Bun.serve`, `Bun.SQL` (Postgres), `bun test`
-- Dependencies: cheerio (parsing), puppeteer (anti-bot browser fallback)
+- Dependencies: parse5 + css-select (parsing, `src/crawlers/listing.ts`), puppeteer (anti-bot browser fallback)
 - Docker: `oven/bun:1.3-debian`, exposes port 3005 (`Dockerfile`)
 
 ## Commands
