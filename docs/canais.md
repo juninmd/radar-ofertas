@@ -23,7 +23,7 @@ Dashboard (`public/index.html`, sem build):
 
 ## Alerta de preço-alvo (Telegram)
 
-Com `TELEGRAM_POLL_CALLBACKS=true`, o bot responde a conversas privadas: `/alerta 80 whey 900g` (preço e termos do título), `/alertas` e `/cancelar 3`. A cada ciclo, os preços coletados são cruzados com os alertas abertos numa consulta só; ao chegar no alvo o chat recebe o aviso (com link de afiliado) e o alerta fecha. Limite de 10 alertas abertos por chat; falha de envio mantém o alerta aberto.
+Com `TELEGRAM_POLL_CALLBACKS=true`, o bot responde a conversas privadas: `/alerta 80 whey 900g` (preço e termos do título), `/alertas` e `/cancelar 3`. A cada ciclo, os preços coletados são cruzados com os alertas abertos numa consulta só; ao chegar no alvo o chat recebe o aviso (com link de afiliado, menos na Amazon) e o alerta fecha. Limite de 10 alertas abertos por chat; falha de envio mantém o alerta aberto.
 
 ## Top do dia
 
@@ -47,7 +47,17 @@ Antes de publicar, cada oferta passa por `src/affiliate/`, que troca a URL da lo
 
 Mercado Livre não tem API pública de links e fica com o link normal.
 
-Além do Telegram, `PUBLISH_CHANNELS=discord,threads,x` liga os canais portados do amazon-site-stripe (`src/publishers/`). Canal sem credencial é ignorado com aviso no log; um canal com falha não bloqueia os outros.
+### Aviso de afiliado e regra da Amazon
+
+Toda mensagem com link pago abre com `#anúncio` e fecha com o aviso de comissão (`src/disclosure.ts`). Com a Amazon, o aviso é a declaração que o [contrato do Associados](https://associados.amazon.com.br/help/operating/agreement) exige, sem mudar o texto.
+
+As [políticas da Amazon](https://associados.amazon.com.br/help/operating/policies) só aceitam preço vindo do link ou da API dela, e nota de cliente só da API. Como o radar lê a página, a mensagem com link da Amazon sai sem preço, desconto, histórico, nota, vendas e foto: traz o produto, por que ele entrou e o link. O comentário da IA também fica de fora, porque ele é escrito em cima do preço.
+
+O painel, a página `/d/:id` e o alerta de preço-alvo mostram o preço coletado. Por isso, neles o link da Amazon vai sem a tag de afiliado; as outras redes seguem com link pago.
+
+### Outros canais
+
+Além do Telegram, `PUBLISH_CHANNELS=discord,threads,x` liga os canais portados do amazon-site-stripe (`src/publishers/`). Canal sem credencial é ignorado com aviso no log; um canal com falha não bloqueia os outros. Threads e X só recebem oferta com link pago (`PUBLISH_AFFILIATE_ONLY=true`) e até `PUBLISH_DAILY_LIMIT` posts por dia, espaçados: com 8, um a cada 3 h. O Discord não tem esses limites.
 
 ## Cliques, prévia e compartilhamento
 

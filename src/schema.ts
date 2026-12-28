@@ -89,6 +89,14 @@ CREATE TABLE IF NOT EXISTS price_alerts (
 CREATE INDEX IF NOT EXISTS idx_alerts_chat ON price_alerts(chat_id);
 CREATE INDEX IF NOT EXISTS idx_alerts_open ON price_alerts(fired_at);
 
+-- posts nos canais extras (limite diário por canal); posted_at em ms
+CREATE TABLE IF NOT EXISTS publish_log (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel   TEXT NOT NULL,
+  posted_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_publish_log_channel ON publish_log(channel, posted_at);
+
 -- um resumo diário por horário (evita reenviar no ciclo seguinte)
 CREATE TABLE IF NOT EXISTS digest_log (
   slot    TEXT PRIMARY KEY,

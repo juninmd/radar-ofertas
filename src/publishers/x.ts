@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { hidesStoreData } from "../disclosure.ts";
 import { log } from "../log.ts";
 import { isHttpUrl, plainPost } from "./text.ts";
 import type { FetchFn, Publisher } from "./types.ts";
@@ -64,7 +65,7 @@ export function xPublisher(c: XCredentials, fetchFn: FetchFn = fetch): Publisher
   return {
     channel: "x",
     async publish(d, link) {
-      const mediaId = isHttpUrl(d.image) ? await uploadImage(d.image) : null;
+      const mediaId = isHttpUrl(d.image) && !hidesStoreData(d.network) ? await uploadImage(d.image) : null;
       const url = `${API}/tweets`;
       const res = await fetchFn(url, {
         method: "POST",

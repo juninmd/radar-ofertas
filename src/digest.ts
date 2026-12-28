@@ -1,6 +1,7 @@
 import { BaseRepository } from "./repositories.ts";
-import { affiliateUrl } from "./affiliate/index.ts";
+import { affiliateLink, type StoreLink } from "./affiliate/index.ts";
 import { config } from "./config.ts";
+import { AD_TAG, disclosure, hidesStoreData } from "./disclosure.ts";
 import { log } from "./log.ts";
 import { escapeHtml, sendText, SOURCE_LABEL, telegramActive } from "./telegram.ts";
 
@@ -43,12 +44,19 @@ export class DigestLogRepository extends BaseRepository {
   }
 }
 
-export function buildDigest(items: { deal: DigestDeal; link: string }[]): string {
+export function buildDigest(items: { deal: DigestDeal; link: StoreLink }[]): string {
   const lines = items.map(({ deal, link }, i) => {
     const title = deal.title.length > 70 ? `${deal.title.slice(0, 69)}…` : deal.title;
-    return `${i + 1}. <b>${escapeHtml(title)}</b>\n   ${fmt(deal.price)} (-${Math.round(deal.discount_pct)}%) · ${escapeHtml(SOURCE_LABEL[deal.source] ?? deal.source)}\n   🔗 ${escapeHtml(link)}`;
+    const store = escapeHtml(SOURCE_LABEL[deal.source] ?? deal.source);
+    const price = hidesStoreData(link.network) ? "preço de agora no link" : `${fmt(deal.price)} (-${Math.round(deal.discount_pct)}%)`;
+    return `${i + 1}. <b>${escapeHtml(title)}</b>\n   ${price} · ${store}\n   🔗 ${escapeHtml(link.url)}`;
   });
-  return `🏆 <b>Top ${items.length} de hoje</b>\n\n${lines.join("\n\n")}`;
+  const notices = [...new Set(items.map(({ link }) => disclosure(link.network)).filter((n) => n !== null))];
+  return [
+    `${notices.length ? `${AD_TAG} · ` : ""}🏆 <b>Top ${items.length} de hoje</b>`,
+    ...lines,
+    ...(notices.length ? [`<i>${notices.join("\n")}</i>`] : []),
+  ].join("\n\n");
 }
 
 /**
@@ -62,7 +70,7 @@ export async function maybeSendDigest(
     now?: Date;
     repo?: DigestLogRepository;
     send?: (html: string) => Promise<boolean>;
-    link?: (source: string, url: string) => Promise<string>;
+    link?: (source: string, url: string) => Promise<StoreLink>;
   } = {},
 ): Promise<boolean> {
   const { hours, tz, size } = config.digest;
@@ -77,7 +85,7 @@ export async function maybeSendDigest(
     repo.mark(slot); // dia sem oferta: não insiste a cada ciclo
     return false;
   }
-  const link = opts.link ?? affiliateUrl;
+  const link = opts.link ?? affiliateLink;
   const items = await Promise.all(top.map(async (deal) => ({ deal, link: await link(deal.source, deal.url) })));
   if (!(await send(buildDigest(items)))) return false;
   repo.mark(slot);

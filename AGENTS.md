@@ -25,6 +25,7 @@ There is no lint or typecheck script. Tests never send messages; browser tests p
 | `src/repositories.ts`, `schema.ts`, `db.ts`, `clusterDb.ts` | SQLite access and additive migrations; optional Postgres mirror |
 | `src/telegram.ts`, `alerts.ts`, `digest.ts`, `sourceHealth.ts` | notifications, `/alerta` price targets, daily top, store health |
 | `src/publishers/`, `src/affiliate/` | extra channels (Discord, Threads, X); one affiliate linker per network, falling back to the store URL |
+| `src/disclosure.ts` | affiliate notice, and what may not appear next to an Amazon link (price, discount, rating, photo) |
 | `src/adviceCli.ts`, `priceAuditCli.ts`, `storeCompareCli.ts` | offline reports over the local SQLite: buying advice, inflated discounts, same product across stores |
 | `src/server.ts`, `dealPages.ts`, `clicks.ts`, `adminAuth.ts` | HTTP API, `/r/:id` redirect, `/d/:id` share page, admin token |
 | `src/mcp.ts`, `plugin.json`, `mcp.json` | read-only MCP endpoint and its Agent Plugin manifest |
@@ -37,6 +38,7 @@ There is no lint or typecheck script. Tests never send messages; browser tests p
 - New setting: add it to `src/config.ts`, `.env.example` and `docs/configuracao.md`. A few values are read straight from `process.env` in `adminAuth.ts`, `ai.ts`, `clusterDb.ts`, `browser.ts` and `server.ts`.
 - New store: add a module in `src/crawlers/` and register it in `src/crawlers/index.ts`.
 - MCP tools stay read-only. When one changes, bump `version` in `plugin.json` and update the README table.
+- Every message with a paid link carries `disclosure(network)`; next to an Amazon affiliate link never show scraped price, discount, rating, sales or photo. Where the price stays visible, use `linkBesidePrice`.
 - User-facing text is Brazilian Portuguese. Commits are Conventional Commits in English.
 
 ## Gotchas

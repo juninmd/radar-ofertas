@@ -41,7 +41,7 @@ describe("maybeSendDigest", () => {
   const opts = (sent: string[], ok = true) => ({
     repo: new DigestLogRepository(),
     send: async (h: string) => (sent.push(h), ok),
-    link: async (_s: string, u: string) => u,
+    link: async (_s: string, u: string) => ({ url: u, network: null }),
   });
 
   test("desligado sem DIGEST_HOURS", async () => {
@@ -79,7 +79,7 @@ describe("maybeSendDigest", () => {
 });
 
 test("buildDigest escapa HTML do título", () => {
-  const html = buildDigest([{ deal: deal(1), link: "https://l.exemplo/p?a=1&b=2" }]);
+  const html = buildDigest([{ deal: deal(1), link: { url: "https://l.exemplo/p?a=1&b=2", network: null } }]);
   expect(html).toContain("&lt;b&gt;1&lt;/b&gt;");
   expect(html).toContain("a=1&amp;b=2");
   expect(html).toContain("Top 1 de hoje");

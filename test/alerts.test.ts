@@ -82,7 +82,7 @@ describe("disparo no ciclo", () => {
   test("avisa só quando o preço coletado chega ao alvo, uma vez, e mantém aberto se o envio falha", async () => {
     mod.handleCommand("disp", "/alerta 70 whey 900g", repo);
     const sent: string[] = [];
-    const link = async (_s: string, u: string) => u;
+    const link = async (_s: string, u: string) => ({ url: u, network: null });
     const ok = async (c: string, h: string) => (sent.push(`${c}|${h}`), true);
 
     expect(await mod.fireDueAlerts(new Map([["amazon:A1", 85]]), repo, ok, link)).toBe(0);

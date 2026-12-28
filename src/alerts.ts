@@ -1,5 +1,6 @@
 import { BaseRepository } from "./repositories.ts";
-import { affiliateUrl } from "./affiliate/index.ts";
+import { linkBesidePrice, type StoreLink } from "./affiliate/index.ts";
+import { AD_TAG, disclosure } from "./disclosure.ts";
 import { escapeHtml, sendText, SOURCE_LABEL } from "./telegram.ts";
 import { log } from "./log.ts";
 import { titleMatcher } from "./text.ts";
@@ -141,17 +142,18 @@ export async function fireDueAlerts(
   prices: ReadonlyMap<string, number>,
   repo = new PriceAlertRepository(),
   send: (chatId: string, html: string) => Promise<boolean> = sendText,
-  link: (source: string, url: string) => Promise<string> = affiliateUrl,
+  link: (source: string, url: string) => Promise<StoreLink> = linkBesidePrice,
 ): Promise<number> {
   let fired = 0;
   for (const a of repo.allOpen()) {
     const price = prices.get(`${a.source}:${a.external_id}`);
     if (price === undefined || price > a.target) continue;
     try {
-      const url = await link(a.source, a.url);
+      const { url, network } = await link(a.source, a.url);
+      const notice = disclosure(network);
       const html =
-        `🔔 <b>Chegou no seu preço!</b>\n${escapeHtml(a.title)}\n` +
-        `${fmt(price)} (seu alvo: ${fmt(a.target)}) · ${escapeHtml(SOURCE_LABEL[a.source] ?? a.source)}\n🔗 ${escapeHtml(url)}`;
+        `${notice ? `${AD_TAG}\n` : ""}🔔 <b>Chegou no seu preço!</b>\n${escapeHtml(a.title)}\n` +
+        `${fmt(price)} (seu alvo: ${fmt(a.target)}) · ${escapeHtml(SOURCE_LABEL[a.source] ?? a.source)}\n🔗 ${escapeHtml(url)}${notice ? `\n\n<i>${notice}</i>` : ""}`;
       if (await send(a.chat_id, html)) {
         repo.markFired(a.id);
         fired++;
