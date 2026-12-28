@@ -2,7 +2,7 @@ import { PriceRepository, ProductRepository, DealRepository, FeedbackRepository 
 import { evaluate, isPriceBug } from "./deal.ts";
 import { analyzeDeal, verdictOf } from "./ai.ts";
 import { notifyDeal, telegramActive } from "./telegram.ts";
-import { affiliateUrl } from "./affiliate/index.ts";
+import { affiliateLink } from "./affiliate/index.ts";
 import { publishExtra } from "./publishers/index.ts";
 import { saveClusterDeal, setClusterAiComment } from "./clusterDb.ts";
 import { classify, keywords } from "./category.ts";
@@ -200,10 +200,10 @@ export class DealService {
       return { notified: false, attempted: true };
     }
     // Link de afiliado só na mensagem: o banco guarda a URL da loja.
-    const link = await affiliateUrl(view.source, view.url);
-    const sentTelegram = await notifyDeal({ ...view, url: link });
+    const { url: link, network } = await affiliateLink(view.source, view.url);
+    const sentTelegram = await notifyDeal({ ...view, url: link, network });
     // Telegram falhou => a oferta será tentada de novo; publicar fora agora duplicaria o post.
-    const sentExtra = sentTelegram || !telegramActive() ? await publishExtra(view, link) : 0;
+    const sentExtra = sentTelegram || !telegramActive() ? await publishExtra({ ...view, network }, link) : 0;
     const notified = sentTelegram || sentExtra > 0;
     if (notified) this.dealRepo.markNotified(c.dealId);
     return { notified, attempted: true };

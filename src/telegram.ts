@@ -3,6 +3,7 @@ import { log } from "./log.ts";
 import { priceSeries } from "./db.ts";
 import type { DealView } from "./db.ts";
 import { isPriceBug } from "./deal.ts";
+import { AD_TAG, disclosure, hidesStoreData, highlight } from "./disclosure.ts";
 import { discountTier } from "./tiers.ts";
 import { seasonInfo } from "./season.ts";
 
@@ -41,7 +42,28 @@ function heat(score: number): string {
   return "✨ razoável";
 }
 
-export function buildCaption(d: DealView): string {
+/** Oferta com o link que vai na mensagem; `network` diz quem paga por ele (null = link normal). */
+export type LinkedDeal = DealView & { network?: string | null };
+
+function amazonCaption(d: LinkedDeal, notice: string): string {
+  return [
+    `${AD_TAG} · 🔎 <b>ACHADO DO RADAR</b>`,
+    `🏬 ${SOURCE_LABEL.amazon} · 🏷️ ${d.category}`,
+    ``,
+    `<b>${escapeHtml(d.title)}</b>`,
+    ``,
+    `💡 ${highlight(d)}`,
+    ``,
+    `👉 Veja o preço de agora na Amazon:`,
+    `🔗 ${escapeHtml(d.url)}`,
+    ``,
+    `<i>${notice}</i>`,
+  ].join("\n");
+}
+
+export function buildCaption(d: LinkedDeal): string {
+  const notice = disclosure(d.network);
+  if (notice && hidesStoreData(d.network)) return amazonCaption(d, notice);
   const label = SOURCE_LABEL[d.source] ?? d.source;
   const series = priceSeries(d.product_id, 24);
   const spark = sparkline(series);
@@ -62,6 +84,7 @@ export function buildCaption(d: DealView): string {
       ]
     : [...(season.active ? [`🖤 <b>${season.label}</b>`] : []), `🔥 <b>OFERTA ${heat(d.score)}</b>`];
   const lines = [
+    ...(notice ? [AD_TAG] : []),
     ...header,
     `🏬 ${label} · 🏷️ ${d.category}`,
     ``,
@@ -85,6 +108,7 @@ export function buildCaption(d: DealView): string {
   lines.push(`🎯 score ${(d.score * 100).toFixed(0)}/100`);
   if (d.ai_comment) lines.push(``, `🤖 <i>${escapeHtml(d.ai_comment)}</i>`);
   lines.push(``, `🔗 ${escapeHtml(d.url)}`);
+  if (notice) lines.push(``, `<i>${notice}</i>`);
   return lines.join("\n");
 }
 
@@ -187,7 +211,7 @@ export async function sendText(chatId: string | number, html: string): Promise<b
   }
 }
 
-export async function notifyDeal(d: DealView): Promise<boolean> {
+export async function notifyDeal(d: LinkedDeal): Promise<boolean> {
   const caption = buildCaption(d);
   if (!config.telegram.enabled || process.env.TELEGRAM_ENABLED === "false") {
     log.info(`[telegram dry-run] ${d.title} ${fmt(d.price)}`);
@@ -199,7 +223,7 @@ export async function notifyDeal(d: DealView): Promise<boolean> {
   }
   const base = `https://api.telegram.org/bot${config.telegram.botToken}`;
   // com imagem: sendPhoto (caption tem limite de 1024 chars); sem: sendMessage
-  const hasImg = canSendAsPhoto(d.image, caption);
+  const hasImg = !hidesStoreData(d.network) && canSendAsPhoto(d.image, caption);
   const endpoint = hasImg ? "sendPhoto" : "sendMessage";
   const payload: Record<string, unknown> = hasImg
     ? { chat_id: config.telegram.chatId, photo: d.image, caption, parse_mode: "HTML" }

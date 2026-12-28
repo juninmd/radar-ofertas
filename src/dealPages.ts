@@ -1,7 +1,8 @@
 import { globalCache } from "./cache.ts";
 import { ClickRepository } from "./clicks.ts";
 import { config } from "./config.ts";
-import { affiliateUrl } from "./affiliate/index.ts";
+import { linkBesidePrice, networkBesidePrice } from "./affiliate/index.ts";
+import { disclosure } from "./disclosure.ts";
 import { DealRepository } from "./repositories.ts";
 import { log } from "./log.ts";
 import { SOURCE_LABEL } from "./telegram.ts";
@@ -28,6 +29,8 @@ export interface DealPageDeps {
   link?: (source: string, url: string) => Promise<string>;
 }
 
+const besidePriceUrl = async (source: string, url: string) => (await linkBesidePrice(source, url)).url;
+
 /** GET /r/:id — resolve o link de afiliado da oferta, conta o clique e redireciona para a loja. */
 export async function redirectToStore(dealId: number, deps: DealPageDeps = {}): Promise<Response> {
   const deal = (deps.deals ?? new DealRepository()).getById(dealId);
@@ -37,7 +40,7 @@ export async function redirectToStore(dealId: number, deps: DealPageDeps = {}): 
   const key = `aff_${deal.id}`;
   let target = globalCache.get<string>(key);
   if (!target) {
-    target = httpUrl(await (deps.link ?? affiliateUrl)(deal.source, store)) ?? store;
+    target = httpUrl(await (deps.link ?? besidePriceUrl)(deal.source, store)) ?? store;
     // Link sem afiliado (rede sem credencial ou falha transitória) só vale por pouco tempo.
     globalCache.set(key, target, target === store ? FALLBACK_TTL_MS : LINK_TTL_MS);
   }
@@ -49,7 +52,8 @@ export async function redirectToStore(dealId: number, deps: DealPageDeps = {}): 
   return new Response(null, { status: 302, headers: { location: target, "cache-control": "no-store", "x-robots-tag": "noindex" } });
 }
 
-export function renderDealPage(d: DealView, origin: string): string {
+export function renderDealPage(d: DealView, origin: string, network = networkBesidePrice(d.source, d.url)): string {
+  const notice = disclosure(network);
   const store = SOURCE_LABEL[d.source] ?? d.source;
   const pct = Math.round(d.discount_pct);
   const title = `${fmt(d.price)}${pct > 0 ? ` · -${pct}%` : ""} · ${d.title}`;
@@ -66,11 +70,11 @@ export function renderDealPage(d: DealView, origin: string): string {
 <meta property="og:url" content="${esc(`${base}/d/${d.id}`)}"><meta property="og:image" content="${esc(preview)}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#07080f;color:#eef0ff;display:grid;place-items:center;min-height:100vh;padding:16px}main{max-width:420px;width:100%}img{width:100%;max-height:300px;object-fit:contain;border-radius:14px;background:#fff}h1{font-size:20px}b.p{font-size:32px;color:#ff6a3d}a.b{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#ff6a3d;color:#1a0802;font-weight:700;text-decoration:none;margin-top:16px}a.h{display:inline-flex;align-items:center;gap:10px;margin-bottom:16px;font-weight:800;text-decoration:none;color:inherit}a.h img{width:36px;height:36px;border-radius:9px;background:none}a.s{display:block;text-align:center;color:#a3a9d0;margin-top:12px}</style>
+<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#07080f;color:#eef0ff;display:grid;place-items:center;min-height:100vh;padding:16px}main{max-width:420px;width:100%}img{width:100%;max-height:300px;object-fit:contain;border-radius:14px;background:#fff}h1{font-size:20px}b.p{font-size:32px;color:#ff6a3d}a.b{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#ff6a3d;color:#1a0802;font-weight:700;text-decoration:none;margin-top:16px}a.h{display:inline-flex;align-items:center;gap:10px;margin-bottom:16px;font-weight:800;text-decoration:none;color:inherit}a.h img{width:36px;height:36px;border-radius:9px;background:none}.n{font-size:13px;color:#a3a9d0;text-align:center;margin:10px 0 0}a.s{display:block;text-align:center;color:#a3a9d0;margin-top:12px}</style>
 </head><body><main><a class="h" href="/"><img src="/icon.svg" alt="">Radar de Ofertas</a>${image ? `<img src="${esc(image)}" alt="" referrerpolicy="no-referrer">` : ""}
 <h1>${esc(d.title)}</h1><p><b class="p">${esc(fmt(d.price))}</b>${pct > 0 ? ` <span>-${pct}% vs preço médio</span>` : ""}</p>
 <p>${esc(store)} · achado pelo Radar de Ofertas</p>
-<a class="b" href="/r/${d.id}" rel="nofollow noopener">Ver na loja</a><a class="s" href="/">Ver mais ofertas</a></main></body></html>`;
+<a class="b" href="/r/${d.id}" rel="nofollow noopener">Ver na loja</a>${notice ? `<p class="n">${esc(notice)}</p>` : ""}<a class="s" href="/">Ver mais ofertas</a></main></body></html>`;
 }
 
 /** GET /d/:id — página da oferta com metas de prévia (og:) para WhatsApp, Telegram e afins. */

@@ -181,6 +181,9 @@ export const config = {
       accessToken: env("TWITTER_ACCESS_TOKEN"),
       accessSecret: env("TWITTER_ACCESS_SECRET"),
     },
+    // Threads e X: só oferta com link pago, e no máximo N posts por dia em cada um (0 = sem limite).
+    affiliateOnly: bool("PUBLISH_AFFILIATE_ONLY", true),
+    dailyLimit: num("PUBLISH_DAILY_LIMIT", 8),
     channels: env("PUBLISH_CHANNELS")
       .split(",")
       .map((s) => s.trim().toLowerCase())

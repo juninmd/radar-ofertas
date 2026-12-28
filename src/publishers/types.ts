@@ -7,7 +7,8 @@ export const withDeadline =
   (fetchFn: FetchFn, ms: number): FetchFn =>
   (input, init) =>
     fetchFn(input, { ...init, signal: AbortSignal.timeout(ms) });
-export type PublishedDeal = Pick<DealView, "title" | "price" | "avg_price" | "discount_pct" | "image" | "source">;
+export type PublishedDeal = Pick<DealView, "title" | "price" | "avg_price" | "discount_pct" | "image" | "source"> &
+  Partial<Pick<DealView, "flags" | "min_price">> & { network?: string | null };
 
 /** A social channel that posts an offer with its (affiliate) link. */
 export interface Publisher {

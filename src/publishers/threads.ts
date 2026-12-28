@@ -1,3 +1,4 @@
+import { hidesStoreData } from "../disclosure.ts";
 import { log } from "../log.ts";
 import { isHttpUrl, plainPost } from "./text.ts";
 import type { FetchFn, Publisher } from "./types.ts";
@@ -37,8 +38,8 @@ export function threadsPublisher(accessToken: string, fetchFn: FetchFn = fetch):
     channel: "threads",
     async publish(d, link) {
       await ensureUser();
-      const text = plainPost(d, link, 300);
-      const media = isHttpUrl(d.image) ? { media_type: "IMAGE", image_url: d.image } : { media_type: "TEXT" };
+      const text = plainPost(d, link, "threads");
+      const media = isHttpUrl(d.image) && !hidesStoreData(d.network) ? { media_type: "IMAGE", image_url: d.image } : { media_type: "TEXT" };
       const container = await call(`${userId}/threads`, { ...media, text });
       await call(`${userId}/threads_publish`, { creation_id: container.id ?? "" });
       return true;
