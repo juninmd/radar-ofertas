@@ -61,6 +61,9 @@ const BROWSER_CRAWLERS: Record<string, Crawler> = {
 // Não filtra por preço baixo: bug de precificação é um alvo do projeto.
 const MAX_PLAUSIBLE_PRICE = 1_000_000;
 
+/** A Amazon repete o título em dois elementos do mesmo link: "Café 500gCafé 500g". */
+export const dedupeTitle = (title: string): string => title.trim().replace(/^(.{12,}?)\s*\1$/s, "$1");
+
 export function sanitize(items: ScrapedProduct[]): ScrapedProduct[] {
   const seen = new Set<string>();
   const out: ScrapedProduct[] = [];
@@ -76,7 +79,7 @@ export function sanitize(items: ScrapedProduct[]): ScrapedProduct[] {
       Number.isFinite(p.listPrice as number) && (p.listPrice as number) > p.price
         ? p.listPrice
         : undefined;
-    out.push({ ...p, title: p.title.trim(), listPrice });
+    out.push({ ...p, title: dedupeTitle(p.title), listPrice });
   }
   return out;
 }

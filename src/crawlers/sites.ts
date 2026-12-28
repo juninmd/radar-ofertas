@@ -112,21 +112,13 @@ export function parseAmazonProducts(html: string, query: string, max: number): S
     if (!titleM) titleM = b.match(/<span[^>]*class="[^"]*title[^"]*"[^>]*>([^<]{6,})</);
 
     // Try multiple price patterns
-    let priceM = b.match(/a-price-whole">([\d.]+)<\/span><span class="a-price-fraction">(\d{2})/);
-    let priceRaw = "";
-    if (priceM) {
-      priceRaw = `${priceM[1]},${priceM[2]}`;
-    } else {
-      const dataPriceM = b.match(/data-a-price="([\d.]+)"/);
-      if (dataPriceM) {
-        priceRaw = dataPriceM[1].includes(",") ? dataPriceM[1] : `${dataPriceM[1]},00`;
-      } else {
-        const genericPriceM = b.match(/price["\s]*:?\s*["\']?([\d.,]+)["\']?/i);
-        if (genericPriceM) {
-          priceRaw = genericPriceM[1].includes(",") ? genericPriceM[1] : `${genericPriceM[1]},00`;
-        }
-      }
-    }
+    // (a parte inteira pode trazer o separador num span próprio: 83<span class="a-price-decimal">,</span>)
+    const priceM = b.match(/a-price-whole">([\d.]+)(?:<span class="a-price-decimal">[^<]*<\/span>)?<\/span>\s*<span class="a-price-fraction">(\d{2})/);
+    // Os atributos vêm em formato US ("83.90"). Não some ",00" aqui: "83.90,00" era lido
+    // como 8390 e contaminava o histórico com preço 100x maior. parseBrl entende os dois.
+    const priceRaw = priceM
+      ? `${priceM[1]},${priceM[2]}`
+      : (b.match(/data-a-price="([\d.]+)"/)?.[1] ?? b.match(/price["\s]*:?\s*["\']?([\d.,]+)["\']?/i)?.[1] ?? "");
 
     if (!titleM || !priceRaw) continue;
     const price = parseBrl(priceRaw);

@@ -19,6 +19,8 @@ export const SOURCE_LABEL: Record<string, string> = {
   casasbahia: "Casas Bahia",
   pontofrio: "Ponto",
   extra: "Extra",
+  zoom: "Zoom",
+  buscape: "Buscapé",
 };
 
 const BARS = "▁▂▃▄▅▆▇█";

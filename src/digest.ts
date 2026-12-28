@@ -72,7 +72,7 @@ export async function maybeSendDigest(
   const slot = dueSlot(opts.now ?? new Date(), hours, tz);
   if (!slot || repo.wasSent(slot)) return false;
 
-  const top = getTop(24, size);
+  const top = getTop(24, size).filter((d) => d.discount_pct >= config.notifyMinDiscountPct);
   if (top.length === 0) {
     repo.mark(slot); // dia sem oferta: não insiste a cada ciclo
     return false;

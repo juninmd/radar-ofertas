@@ -106,6 +106,8 @@ CREATE TABLE IF NOT EXISTS digest_log (
     badges: "TEXT NOT NULL DEFAULT ''",
   });
   addColumns(db, "deals", { flags: "TEXT NOT NULL DEFAULT ''", list_price: "REAL" });
+  // Valor lido na loja. NULL = gravado pelo parser antigo, único que PriceRepository.repairScale pode corrigir.
+  addColumns(db, "price_history", { raw_price: "REAL" });
   // Um voto por votante e oferta; linhas antigas (voter NULL) ficam como estão.
   addColumns(db, "feedback", { voter: "TEXT" });
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_feedback_voter ON feedback(deal_id, voter) WHERE voter IS NOT NULL;");

@@ -93,7 +93,36 @@ export interface StatsOptions {
 
 export class PriceRepository extends BaseRepository {
   insert(productId: number, price: number) {
-    this.db.query("INSERT INTO price_history (product_id, price) VALUES ($pid, $price)").run({ $pid: productId, $price: price });
+    this.db.query("INSERT INTO price_history (product_id, price, raw_price) VALUES ($pid, $price, $price)").run({ $pid: productId, $price: price });
+  }
+
+  /**
+   * Corrige o que o parser antigo da Amazon gravou 100x maior ("83.90" virava 8390).
+   * Só mexe em leitura antiga (raw_price NULL) com a assinatura do erro: valor inteiro,
+   * 60x a 200x o preço de agora. O valor lido fica em raw_price, para poder desfazer.
+   * Um -99% real de um preço redondo antigo se parece com o erro e também some: é
+   * melhor que publicar um -99% falso. Retorna quantas leituras mudaram.
+   */
+  repairScale(productId: number, currentPrice: number): number {
+    const band = { $pid: productId, $lo: currentPrice * 60, $hi: currentPrice * 200 };
+    const fixed = this.db
+      .query(
+        `UPDATE price_history SET raw_price = price, price = price / 100.0
+         WHERE product_id = $pid AND raw_price IS NULL AND price = CAST(price AS INTEGER) AND price BETWEEN $lo AND $hi`,
+      )
+      .run(band).changes;
+    if (fixed) {
+      // Ofertas já gravadas sobre essa referência saem do topo (score 0) e voltam à escala certa.
+      this.db
+        .query(
+          `UPDATE deals SET score = 0, avg_price = avg_price / 100.0,
+             price = CASE WHEN price BETWEEN $lo AND $hi THEN price / 100.0 ELSE price END,
+             discount_pct = MAX(0, 100.0 * (1 - (CASE WHEN price BETWEEN $lo AND $hi THEN price / 100.0 ELSE price END) / (avg_price / 100.0)))
+           WHERE product_id = $pid AND avg_price BETWEEN $lo AND $hi`,
+        )
+        .run(band);
+    }
+    return fixed;
   }
 
   /**
@@ -303,14 +332,14 @@ export class DealRepository extends BaseRepository {
   }
 
   /** Última oferta registrada do produto (p/ decidir re-oferta quando o preço cai mais). */
-  lastForProduct(productId: number): { price: number; ageDays: number } | null {
+  lastForProduct(productId: number): { price: number; discountPct: number; ageDays: number } | null {
     const r = this.db
       .query(
-        `SELECT price, (julianday('now') - julianday(created_at)) age FROM deals
+        `SELECT price, discount_pct, (julianday('now') - julianday(created_at)) age FROM deals
          WHERE product_id = $pid ORDER BY created_at DESC, id DESC LIMIT 1`,
       )
-      .get({ $pid: productId }) as { price: number; age: number } | null;
-    return r ? { price: r.price, ageDays: r.age } : null;
+      .get({ $pid: productId }) as { price: number; discount_pct: number; age: number } | null;
+    return r ? { price: r.price, discountPct: r.discount_pct, ageDays: r.age } : null;
   }
 
   hasDealForProduct(productId: number): boolean {
