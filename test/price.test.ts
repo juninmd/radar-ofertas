@@ -190,6 +190,13 @@ describe("sanitize", () => {
     expect(b.listPrice).toBe(150);
   });
 
+  test("título repetido pela loja sai uma vez só", () => {
+    const cafe = "Café Pilão Torrado e Moído Tradicional Abre e Fecha 500g";
+    expect(sanitize([{ ...base, title: cafe + cafe }])[0]!.title).toBe(cafe);
+    expect(sanitize([{ ...base, title: `${cafe} ${cafe}` }])[0]!.title).toBe(cafe);
+    expect(sanitize([{ ...base, title: "Kit Whey 900g + Whey 900g" }])[0]!.title).toBe("Kit Whey 900g + Whey 900g");
+  });
+
   test("preço muito baixo (bug de precificação) é preservado", () => {
     expect(sanitize([{ ...base, price: 1.99 }])).toHaveLength(1);
   });

@@ -74,6 +74,8 @@ export const config = {
   zThreshold: num("Z_THRESHOLD", 1.2), // preço < média - z*desvio
   minDiscountPct: num("MIN_DISCOUNT_PCT", 12), // ou desconto >= % sobre a média
   notifyScore: num("NOTIFY_SCORE", 0.5), // score combinado mínimo p/ notificar
+  // Um preço muito estável vira oferta com 7% de queda (z-score). Fica no painel, mas não vira mensagem.
+  notifyMinDiscountPct: num("NOTIFY_MIN_DISCOUNT_PCT", 10),
   skipAiPass: bool("AI_SKIP_PASS", true), // veredito PASSE da IA não vira alerta no Telegram
   // Teto de notificações por ciclo. Com muitas fontes, o 1o ciclo de um produto
   // novo dispara pelo preço "de" e um lote grande viraria dezenas de mensagens —
@@ -140,13 +142,15 @@ export const config = {
     size: Math.min(Math.max(num("DIGEST_SIZE", 5), 1), 10),
   },
 
-  // Avisa no Telegram quando uma loja entrega 0 itens por N ciclos seguidos. 0 = desligado.
+  // Avisa a administração (TELEGRAM_ADMIN_CHAT_ID) quando uma loja entrega 0 itens por N ciclos seguidos. 0 = desligado.
   sourceAlertAfter: num("SOURCE_ALERT_AFTER", 3),
 
   telegram: {
     enabled: bool("TELEGRAM_ENABLED", true),
     botToken: env("TELEGRAM_BOT_TOKEN"),
     chatId: env("TELEGRAM_CHAT_ID"),
+    // Avisos internos (loja sem dados). Vazio ou igual ao canal = só log.
+    adminChatId: env("TELEGRAM_ADMIN_CHAT_ID"),
     // Long-polling dos botões 👍/👎. Desligado por padrão: este bot é
     // compartilhado com n8n, e dois getUpdates simultâneos = HTTP 409.
     pollCallbacks: bool("TELEGRAM_POLL_CALLBACKS", false),

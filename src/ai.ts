@@ -19,6 +19,21 @@ export function verdictOf(comment: string | null | undefined): Verdict | null {
   return null;
 }
 
+const VERDICT_HEAD = /^[^\p{L}]*(?:COMPRA\s+J[ÁA]|VALE\s+A\s+PENA|MEDIANO)/iu;
+
+/**
+ * O veredito não pode prometer mais que a nota: "COMPRA JÁ" numa oferta de 7% com
+ * nota 28 contradizia o rótulo "razoável" da própria mensagem. Só rebaixa, nunca promove.
+ * As faixas são as mesmas do rótulo da legenda (heat, em telegram.ts).
+ */
+export function alignVerdict(comment: string, score: number): string {
+  const verdict = verdictOf(comment);
+  const cap: Verdict = score >= 0.6 ? "COMPRA JÁ" : score >= 0.45 ? "VALE A PENA" : "MEDIANO";
+  const order: Verdict[] = ["MEDIANO", "VALE A PENA", "COMPRA JÁ"];
+  if (!verdict || order.indexOf(verdict) <= order.indexOf(cap)) return comment;
+  return comment.replace(VERDICT_HEAD, cap);
+}
+
 const CACHE_TTL_MS = 24 * 3_600_000;
 const cache = new Map<string, { comment: string; expires: number }>();
 
@@ -41,16 +56,17 @@ export async function analyzeDeal(
 
   const key = cacheKey(title, source, deal);
   const hit = cache.get(key);
-  if (hit && hit.expires > Date.now()) return hit.comment;
+  if (hit && hit.expires > Date.now()) return alignVerdict(hit.comment, deal.score);
 
   const prompt =
     `Você é o "Faro de Ofertas", um caçador de promoções brasileiro afiado e bem-humorado. ` +
     `Em UMA frase curta (max 180 caracteres), pt-BR, comece com um veredito em CAIXA ALTA ` +
     `(COMPRA JÁ / VALE A PENA / MEDIANO / PASSE) seguido de um motivo direto. ` +
     `Produto: "${title}" (${source}). Preço atual R$${deal.price.toFixed(2)}, ` +
-    `média histórica R$${deal.avg.toFixed(2)}, desconto ${deal.discountPct.toFixed(1)}%. ` +
+    `média histórica R$${deal.avg.toFixed(2)}, desconto ${deal.discountPct.toFixed(1)}%, nota ${(deal.score * 100).toFixed(0)}/100. ` +
     (deal.flags?.length ? `Sinais: ${deal.flags.join(", ")}. ` : "") +
-    `Avalie o preco e a utilidade pratica no dia a dia: se o item for superfluo, inutil ou com desconto fraco, de veredito PASSE ou MEDIANO.`;
+    `Avalie o preco e a utilidade pratica no dia a dia: se o item for superfluo, inutil ou com desconto fraco, de veredito PASSE ou MEDIANO. ` +
+    `COMPRA JÁ exige nota 60 ou mais. Não crie urgência falsa (corra, só hoje, últimas unidades).`;
 
   const ctrl = new AbortController();
   const to = setTimeout(() => ctrl.abort(), config.litellm.timeoutMs);
@@ -82,10 +98,11 @@ export async function analyzeDeal(
     };
     const txt = json.choices?.[0]?.message?.content?.trim();
     if (!txt) return null;
-    const comment = txt.slice(0, 240);
+    // "**COMPRA JÁ**" e "Veredito: COMPRA JÁ" também são o formato pedido
+    const comment = txt.normalize("NFC").replace(/\*\*/g, "").replace(/^\W*veredito\s*:\s*/i, "").slice(0, 240);
     cache.set(key, { comment, expires: Date.now() + CACHE_TTL_MS });
     if (cache.size > 2000) cache.delete(cache.keys().next().value as string);
-    return comment;
+    return alignVerdict(comment, deal.score);
   } catch (e) {
     log.warn("LiteLLM indisponível", (e as Error).message);
     return null;

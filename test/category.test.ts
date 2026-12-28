@@ -33,6 +33,10 @@ describe("classify", () => {
     expect(classify("Parafusadeira e Furadeira de Impacto Bosch 12V")).toBe("ferramentas");
     expect(classify("Aspirador Robo WAP Robot W300")).toBe("eletroportateis");
   });
+  test("miniatura de casa de boneca não é mercado", () => {
+    expect(classify("Conjunto de Acessórios de Cozinha para Casa de Bonecas em Escala 1:12, Miniaturas de Micro-ondas e Panela de Arroz")).toBe("geral");
+    expect(utilityScore("Mini panela de arroz em escala 1/12", "geral").score).toBe(1);
+  });
   test("fallback geral", () => {
     expect(classify("Produto qualquer aleatório")).toBe("geral");
   });

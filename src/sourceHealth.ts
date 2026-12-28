@@ -1,6 +1,6 @@
 import { BaseRepository } from "./repositories.ts";
 import { config } from "./config.ts";
-import { escapeHtml, sendText, SOURCE_LABEL, telegramActive } from "./telegram.ts";
+import { escapeHtml, sendText, SOURCE_LABEL } from "./telegram.ts";
 import { log } from "./log.ts";
 
 const KEEP_DAYS = 14;
@@ -38,15 +38,23 @@ export class SourceHealthRepository extends BaseRepository {
   }
 }
 
+/** Aviso interno: só vai ao chat de administração. Sem ele, fica no log; nunca no canal das ofertas. */
+export async function notifyAdmin(html: string, send: (chatId: string, html: string) => Promise<boolean> = sendText): Promise<boolean> {
+  const adminChatId = config.telegram.adminChatId.trim();
+  if (adminChatId && adminChatId.toLowerCase() !== config.telegram.chatId.trim().toLowerCase()) return send(adminChatId, html);
+  log.warn(html.replace(/<[^>]+>/g, "").replace(/\n/g, " "));
+  return false;
+}
+
 /**
- * Grava o resultado da coleta de uma loja e avisa no Telegram na coleta em que a
+ * Grava o resultado da coleta de uma loja e avisa a administração na coleta em que a
  * sequência de zeros chega ao limite (uma vez) e quando a loja volta a entregar.
  */
 export async function recordSourceRun(
   source: string,
   items: number,
   repo = new SourceHealthRepository(),
-  notify: (html: string) => Promise<boolean> = (html) => (telegramActive() ? sendText(config.telegram.chatId, html) : Promise.resolve(false)),
+  notify: (html: string) => Promise<boolean> = (html) => notifyAdmin(html),
   threshold = config.sourceAlertAfter,
 ): Promise<void> {
   const before = repo.emptyStreak(source);

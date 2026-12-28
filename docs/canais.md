@@ -31,7 +31,7 @@ Com `TELEGRAM_POLL_CALLBACKS=true`, o bot responde a conversas privadas: `/alert
 
 ## Saúde das lojas
 
-Cada coleta grava os itens por loja em `crawl_runs` (14 dias). Com `SOURCE_ALERT_AFTER=3` (0 desliga) o Telegram avisa quando uma loja entrega 0 itens por 3 coletas seguidas, e de novo quando volta. `GET /api/sources` mostra, por loja, a última coleta, a última com dados e a sequência de vazias.
+Cada coleta grava os itens por loja em `crawl_runs` (14 dias). Com `SOURCE_ALERT_AFTER=3` (0 desliga) o `TELEGRAM_ADMIN_CHAT_ID` recebe um aviso quando uma loja entrega 0 itens por 3 coletas seguidas, e outro quando volta. Sem esse chat, ou se ele for o mesmo do canal, o aviso fica só no log: o público não vê recado interno. `GET /api/sources` mostra, por loja, a última coleta, a última com dados e a sequência de vazias.
 
 ## Links de afiliado e canais
 

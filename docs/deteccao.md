@@ -11,6 +11,8 @@
 - **Magalu**: a referência é o `fullPrice` (preço normal) ou o `listPrice` explícito, nunca o `price` antigo — era ele que transformava 6% de desconto real em 61%.
 - **Histórico mínimo de 24h** (`MIN_HISTORY_HOURS`). Antes disso só vale o preço "de" do site, com régua mais dura (≥20%, ≥30% na temporada) e **sem notificar** salvo confirmação de mercado (`LISTPRICE_NOTIFY=market`).
 - **Re-oferta**: o mesmo produto volta a alertar se **cair mais** `REDEAL_DROP_PCT`% (flag `caiu-mais`) — antes era bloqueado para sempre.
+- **Queda pequena não vira mensagem**: um preço muito estável pode virar oferta com 7% de queda. Abaixo de `NOTIFY_MIN_DISCOUNT_PCT` (10) ela fica só no painel.
+- **Leitura 100x maior**: preços da Amazon gravados sem os centavos (`83.90` lido como `8390`) voltam à escala certa na coleta seguinte do produto; o valor lido fica em `price_history.raw_price`. Só leituras feitas antes dessa correção podem mudar.
 - **Ranking do ciclo**: avalia tudo primeiro e gasta o teto de mensagens nas maiores pontuações (não nas primeiras coletadas).
 
 ## Faixas de desconto e foco

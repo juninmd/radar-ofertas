@@ -77,6 +77,11 @@ export class DealService {
     const category = classify(p.title);
     const productId = this.productRepo.upsert(p, category);
 
+    if (p.source === "amazon") {
+      const fixed = this.priceRepo.repairScale(productId, p.price);
+      if (fixed) log.info(`${fixed} leitura(s) 100x maiores corrigidas: ${p.source}:${p.externalId}`);
+    }
+
     // stats ANTES de inserir a leitura atual
     const stats = this.priceRepo.getStats(
       productId,
@@ -96,7 +101,9 @@ export class DealService {
     const last = this.dealRepo.lastForProduct(productId);
     if (last) {
       const dropped = p.price <= last.price * (1 - config.redealDropPct / 100);
-      if (!dropped && last.ageDays < config.redealDays) {
+      // A anterior ficou só no painel por cair pouco: não pode calar a que agora passa do piso.
+      const lastWasWeak = last.discountPct < config.notifyMinDiscountPct && ev.discountPct >= config.notifyMinDiscountPct;
+      if (!dropped && !lastWasWeak && last.ageDays < config.redealDays) {
         log.debug(`oferta repetida ignorada: ${p.source}:${p.externalId}`);
         return { dealId: null, candidate: null };
       }
@@ -142,6 +149,7 @@ export class DealService {
 
     const eligible =
       ev.score >= config.notifyScore &&
+      ev.discountPct >= config.notifyMinDiscountPct &&
       listPriceNotifiable(ev.flags ?? []) &&
       !this.dealRepo.wasNotifiedRecently(productId, 12);
     return {

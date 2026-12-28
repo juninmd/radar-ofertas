@@ -19,8 +19,12 @@ const RULES: [string, string[]][] = [
   ["computadores", ["notebook", "processador", "ryzen", "intel", "placa de vídeo", "rtx", "memória ram", "ddr4", "ddr5"]],
 ];
 
+// Miniatura de cozinha cita "panela de arroz" e caía em mercado, que tem prioridade no ranking.
+const TOY = /\bminiaturas?\b|\bbone(?:cas?|quinhas?)\b|\bdollhouse\b|\bescala 1[:/]\d+/;
+
 export function classify(title: string): string {
   const t = title.toLowerCase();
+  if (TOY.test(t)) return "geral";
   for (const [cat, kws] of RULES) {
     if (kws.some((k) => t.includes(k))) return cat;
   }
@@ -77,6 +81,8 @@ export function utilityScore(title: string, category: string): { score: number; 
       return { score: 0.2, reason: `baixa-utilidade: ${low}` };
     }
   }
+
+  if (TOY.test(t)) return { score: 1.0, reason: "utilidade-padrao" };
 
   const highCat = [
     "suplementos",
