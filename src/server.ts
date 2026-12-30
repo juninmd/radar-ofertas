@@ -23,17 +23,54 @@ const rateLimits = new Map<string, { count: number; resetTime: number }>();
 const RATE_LIMIT_MAX = 100; // requests
 const RATE_LIMIT_WINDOW = 60000; // 1 minute
 
-const json = (data: unknown, status = 200, extraHeaders = {}) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 
-      "content-type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": "*",
-      ...extraHeaders 
-    },
-  });
+const acceptsGzip = (req: Request) => /\bgzip\b/i.test(req.headers.get("accept-encoding") ?? "");
+const encoder = new TextEncoder();
 
-const DASHBOARD = Bun.file(new URL("../public/index.html", import.meta.url));
+function gzipBody(body: string, contentType: string, req: Request, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  const raw = encoder.encode(body);
+  const headers: Record<string, string> = { "content-type": contentType, ...extraHeaders };
+  if (raw.byteLength >= 1024 && acceptsGzip(req)) {
+    headers["content-encoding"] = "gzip";
+    headers["vary"] = headers["vary"] ? `${headers["vary"]}, Accept-Encoding` : "Accept-Encoding";
+    return new Response(Bun.gzipSync(raw), { status, headers });
+  }
+  return new Response(raw, { status, headers });
+}
+
+const json = (data: unknown, status = 200, extraHeaders: Record<string, string> = {}, req?: Request) => {
+  const headers = {
+    "Access-Control-Allow-Origin": "*",
+    ...extraHeaders,
+  };
+  const body = JSON.stringify(data);
+  if (req) return gzipBody(body, "application/json; charset=utf-8", req, status, headers);
+  return new Response(body, {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", ...headers },
+  });
+};
+
+const DASHBOARD_PATH = new URL("../public/index.html", import.meta.url);
+let dashboardCache: { mtime: number; raw: Uint8Array; gz: Uint8Array } | null = null;
+
+async function serveDashboard(req: Request): Promise<Response> {
+  const file = Bun.file(DASHBOARD_PATH);
+  const mtime = file.lastModified;
+  if (!dashboardCache || dashboardCache.mtime !== mtime) {
+    const raw = new Uint8Array(await file.arrayBuffer());
+    dashboardCache = { mtime, raw, gz: Bun.gzipSync(raw) };
+  }
+  const headers: Record<string, string> = {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-cache",
+    vary: "Accept-Encoding",
+  };
+  if (acceptsGzip(req)) {
+    headers["content-encoding"] = "gzip";
+    return new Response(dashboardCache.gz, { headers });
+  }
+  return new Response(dashboardCache.raw, { headers });
+}
 
 export function startServer() {
   if (!process.env.ADMIN_TOKEN?.trim()) {
@@ -52,22 +89,25 @@ export function startServer() {
       const url = new URL(req.url);
       const { pathname } = url;
       const ip = clientIp(req.headers.get("x-forwarded-for"), server.requestIP(req)?.address);
+      const asset = req.method === "GET" ? brandAsset(pathname) : null;
 
-      // Rate Limiting Logic
-      const now = Date.now();
-      let rl = rateLimits.get(ip);
-      if (!rl || now > rl.resetTime) {
-        rl = { count: 0, resetTime: now + RATE_LIMIT_WINDOW };
-      }
-      rl.count++;
-      rateLimits.set(ip, rl);
-      if (rateLimits.size > 1000) {
-        for (const [k, v] of rateLimits) if (now > v.resetTime) rateLimits.delete(k);
-      }
+      // Rate Limiting Logic (health checks and static assets don't consume API quota)
+      if (pathname !== "/health" && !asset) {
+        const now = Date.now();
+        let rl = rateLimits.get(ip);
+        if (!rl || now > rl.resetTime) {
+          rl = { count: 0, resetTime: now + RATE_LIMIT_WINDOW };
+        }
+        rl.count++;
+        rateLimits.set(ip, rl);
+        if (rateLimits.size > 1000) {
+          for (const [k, v] of rateLimits) if (now > v.resetTime) rateLimits.delete(k);
+        }
 
-      if (rl.count > RATE_LIMIT_MAX) {
-        log.warn(`Rate limit exceeded for IP: ${ip}`);
-        return json({ error: "Too Many Requests" }, 429);
+        if (rl.count > RATE_LIMIT_MAX) {
+          log.warn(`Rate limit exceeded for IP: ${ip}`);
+          return json({ error: "Too Many Requests" }, 429);
+        }
       }
 
       // Handle CORS preflight
@@ -84,7 +124,6 @@ export function startServer() {
       let response: Response;
 
       try {
-        const asset = req.method === "GET" ? brandAsset(pathname) : null;
         const adminWrite =
           (pathname === "/api/crawl" && req.method === "POST") ||
           (pathname === "/api/queries" && (req.method === "POST" || req.method === "DELETE"));
@@ -113,9 +152,7 @@ export function startServer() {
           });
         }
         else if (pathname === "/" || pathname === "/index.html") {
-          response = new Response(DASHBOARD, {
-            headers: { "content-type": "text/html; charset=utf-8" },
-          });
+          response = await serveDashboard(req);
         }
         else if (asset) {
           response = asset;
@@ -130,7 +167,7 @@ export function startServer() {
             globalCache.set(cacheKey, deals, 15000); // Cache for 15 seconds
           }
           
-          response = json(deals);
+          response = json(deals, 200, { "cache-control": "no-cache" }, req);
         }
         else if (pathname === "/api/top" && req.method === "GET") {
           // melhores ofertas (1 por produto) da janela, por score — base do "Top do dia"
@@ -142,7 +179,7 @@ export function startServer() {
             top = dealService.getTopDeals(hours, limit);
             globalCache.set(key, top, 15000);
           }
-          response = json(top);
+          response = json(top, 200, { "cache-control": "no-cache" }, req);
         }
         else if (pathname === "/api/season" && req.method === "GET") {
           const t = seasonTuning();
