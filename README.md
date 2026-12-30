@@ -30,9 +30,13 @@ Desconto calculado pela mediana dos últimos 60 dias, não pelo preço "de" que 
 - **Compara lojas.** O mesmo produto mais barato em outra loja derruba a oferta.
 - **Black Friday sem ilusão.** Em novembro, a referência é o preço de antes de 1º de novembro.
 - **Não enche o celular.** Há um teto de mensagens por ciclo, gasto nas maiores pontuações.
-- **Leve.** Bun e SQLite num processo só, com painel sem etapa de build.
+- **Leve e instalável (PWA).** Bun e SQLite num processo só, respostas com gzip, painel sem etapa de build, Service Worker para abrir offline e micro-animações que respeitam `prefers-reduced-motion`.
 
 ## Telas
+
+<p align="center">
+  <img src=".github/assets/screenshots/demo.gif" alt="Tour animado pelo Radar de Ofertas: tema escuro, tema claro, grade de ofertas, histórico de preço, paleta de comandos e versão mobile" width="860" />
+</p>
 
 <table>
 <tr>
@@ -45,7 +49,7 @@ Desconto calculado pela mediana dos últimos 60 dias, não pelo preço "de" que 
 </tr>
 </table>
 
-<sub>Telas do app rodando com produtos, preços e fotos de exemplo.</sub>
+<sub>Telas e GIF do app rodando com produtos e preços de exemplo.</sub>
 
 ## Rodar local
 
@@ -102,7 +106,9 @@ No Telegram, `/alerta 80 whey 900g` avisa quando o produto chegar a R$ 80. Mais 
 
 | Método | Rota | Descrição |
 |---|---|---|
-| GET | `/` | dashboard estático (`public/index.html`, sem build) |
+| GET | `/` | dashboard estático (`public/index.html`, sem build, servido com gzip) |
+| GET | `/manifest.webmanifest` | manifesto PWA (nome, ícones e modo standalone) |
+| GET | `/sw.js` | service worker PWA (`no-cache`, offline shell e fallback de APIs de leitura) |
 | GET | `/health` | healthcheck |
 | GET | `/api/deals?limit=N` | ofertas recentes (limite até 200) |
 | GET | `/api/top?hours=24&limit=20` | melhores ofertas (1 por produto), por faixa de desconto, foco e score |
