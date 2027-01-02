@@ -37,6 +37,11 @@ describe("classify", () => {
     expect(classify("Conjunto de Acessórios de Cozinha para Casa de Bonecas em Escala 1:12, Miniaturas de Micro-ondas e Panela de Arroz")).toBe("geral");
     expect(utilityScore("Mini panela de arroz em escala 1/12", "geral").score).toBe(1);
   });
+  test("smartphone e smartwatch são celulares, não smart-home", () => {
+    expect(classify("Smartphone Samsung Galaxy A55 5G 256GB")).toBe("celulares");
+    expect(classify("Smartwatch Amazfit GTS 4")).toBe("celulares");
+    expect(classify("Tomada Smart Wi-Fi 16A")).toBe("smart-home");
+  });
   test("fallback geral", () => {
     expect(classify("Produto qualquer aleatório")).toBe("geral");
   });

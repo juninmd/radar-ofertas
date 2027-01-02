@@ -14,8 +14,9 @@ const RULES: [string, string[]][] = [
   ["armazenamento", ["ssd", "nvme", "hd ", "hdd", "pendrive", "cartão", "micro sd", "sd card"]],
   ["perifericos", ["mouse", "teclado", "headset", "monitor", "webcam", "mousepad"]],
   ["moveis-gamer", ["cadeira", "mesa gamer"]],
+  // Celulares antes de smart-home: o "smart" de lá casava com "smartphone"/"smartwatch".
+  ["celulares", ["iphone", "galaxy", "smartphone", "smartwatch", "celular", "redmi", "moto g", "xiaomi"]],
   ["smart-home", ["echo", "alexa", "lampada", "lâmpada", "smart", "tomada"]],
-  ["celulares", ["iphone", "galaxy", "smartphone", "celular", "redmi", "moto g", "xiaomi"]],
   ["computadores", ["notebook", "processador", "ryzen", "intel", "placa de vídeo", "rtx", "memória ram", "ddr4", "ddr5"]],
 ];
 
@@ -64,7 +65,7 @@ const USEFUL_KEYWORDS = new Set([
   "air fryer", "fritadeira", "cafeteira", "aspirador", "panela eletrica", "liquidificador",
   "furadeira", "parafusadeira", "ferramentas", "mop", "purificador", "filtro", "ventilador",
   "monitor", "teclado", "mouse", "headset", "cadeira", "ssd", "nvme", "notebook",
-  "alexa", "echo", "smartphone", "celular", "power bank", "carregador",
+  "alexa", "echo", "smartphone", "smartwatch", "celular", "power bank", "carregador",
   "whey", "creatina", "geladeira", "lavadora", "fogao", "cooktop", "smart tv", "ps5", "xbox", "nintendo switch", "tenis",
   "arroz", "feijao", "feijão", "café", "leite", "acucar", "açúcar", "óleo", "oleo"
 ]);
